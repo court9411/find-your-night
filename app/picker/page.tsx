@@ -71,6 +71,7 @@ export default function SmartNightPicker() {
   const [sparse, setSparse] = useState(false);
   const [interested, setInterested] = useState<Venue[]>([]);
   const [winner, setWinner] = useState<Venue | null>(null);
+  const [usedFallbackLocation, setUsedFallbackLocation] = useState(false);
 
   // One-time gate: an existing user who never completed the static
   // onboarding questions (checked via onboarding_completed_at, not the
@@ -135,10 +136,36 @@ export default function SmartNightPicker() {
     if (!nightOrDay) return;
     setStep("loading");
     try {
+      // Neither of these should ever be able to stop the RPC call from
+      // firing. readCachedCoords() already can't throw, but it also can't
+      // distinguish "no location available" from "here's a real fix" —
+      // precise=false means nothing's cached (no permission granted yet, or
+      // this is a fresh session that never visited a page requesting it),
+      // so send null rather than the silent Cincinnati-center fallback:
+      // rank_venues_for_user ranks on vibe/price/group-size/live-crowd
+      // instead of distance when lat/lng are missing, which is more honest
+      // than pretending downtown Cincinnati is the user's real location.
+      // getAnonId() touches localStorage, which throws in some contexts
+      // (e.g. private browsing) — guard it so that alone can't abort the
+      // whole flow either.
       const coords = readCachedCoords();
-      const anonId = getAnonId();
+      const hasPreciseLocation = coords.precise;
+      setUsedFallbackLocation(!hasPreciseLocation);
+      let anonId: string | null = null;
+      try {
+        anonId = getAnonId();
+      } catch (err) {
+        console.error("Picker: getAnonId failed, proceeding without it:", err);
+      }
       const { venueCategories, sessionVibes } = PICKER_MOOD_CONTEXT[nightOrDay];
-      const rankArgs = { lat: coords.lat, lng: coords.lng, limit: 20, venueCategories, sessionVibes, groupSize };
+      const rankArgs = {
+        lat: hasPreciseLocation ? coords.lat : null,
+        lng: hasPreciseLocation ? coords.lng : null,
+        limit: 20,
+        venueCategories,
+        sessionVibes,
+        groupSize,
+      };
       let ranked = await getRankedVenues({ userId, anonId, ...rankArgs });
 
       // rank_venues_for_user (the RPC this call hits) can legitimately run
@@ -298,6 +325,11 @@ export default function SmartNightPicker() {
         {sparse && (
           <p className="text-xs text-muted text-center mb-1 max-w-xs mx-auto shrink-0">
             Not many strong matches near you tonight — here&apos;s what we&apos;ve got.
+          </p>
+        )}
+        {!sparse && usedFallbackLocation && (
+          <p className="text-xs text-muted text-center mb-1 max-w-xs mx-auto shrink-0">
+            Using general picks — enable location for spots near you.
           </p>
         )}
         <div className="flex-1 min-h-0">

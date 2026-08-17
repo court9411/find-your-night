@@ -7,6 +7,14 @@ import { fetchVenueLiveEvents } from "@/lib/venueLiveEvents";
 import { getCincyDateString, getNightlifeContext, getTonightDateString } from "@/lib/cincyDate";
 import { findDailySpecial } from "@/lib/dailySpecials";
 
+// Single-market app for now — same constant app/api/rank/tonight/route.ts and
+// app/api/venues/live-density/route.ts use, hardcoded until multi-city launch
+// needs this resolved from the request the way resolve_market_id() does
+// elsewhere. rank_venues_for_user (the Picker's RPC) now takes p_market_id
+// and needs a real value to scope correctly — passing nothing left it
+// unscoped.
+const CINCINNATI_MARKET_ID = "25230814-dd6c-4694-b69f-feb41e118a3d";
+
 interface RankedVenueRow {
   venue_id: string;
   name: string;
@@ -109,6 +117,7 @@ export async function POST(request: Request) {
       p_group_size: groupSize,
       p_venue_categories: venueCategories,
       p_limit: limit,
+      p_market_id: CINCINNATI_MARKET_ID,
     });
 
     if (rankError) {
