@@ -44,19 +44,18 @@ The nightlife app that feels like a person — specifically, the most plugged-in
 
 | Role | Name | Hex | Status |
 |---|---|---|---|
-| Background | Near-black | `#0D0D13` | ✅ Set |
-| Surface | Card | `#1A1A1A` | ✅ Set |
-| Surface elevated | Modal | `#242424` | ✅ Set |
-| Border | Subtle | `#2E2E2E` | ✅ Set |
+| Background | Near-black | `#09090F` | ✅ Set (2026-12 redesign) |
+| Surface | Card | `#14141D` | ✅ Set |
+| Surface elevated | Sheet/modal | `#1C1C28` | ✅ Set |
+| Border | Subtle | `#262633` | ✅ Set |
 | Text primary | White | `#FFFFFF` | ✅ Set |
-| Text secondary | — | `#A0A0A0` | ✅ Set |
-| Text muted | — | `#606060` | ✅ Set |
-| **Primary accent** | Electric green | `#22C55E` | ✅ Set |
-| **Secondary accent** | Hot pink | — | ✅ Set — used for callouts/emphasis (e.g. "Tonight's" in the Picks header); pair sparingly, don't let both compete on the same element |
-| **Accent hover** | Lighter/more saturated variant of whichever accent is active | — | ✅ Set (direction locked, exact hover value TBD per-component) |
+| Text secondary | — | `#B9B9C7` | ✅ Set — raised for outdoor readability; never darker |
+| **Primary accent** | Electric green | `#2EE66B` | ✅ Set — CTAs + active states only |
+| **Secondary accent** | Neon pink | `#FF4FD8` | ✅ Set — logo / hero word, saved hearts; not general body UI |
+| **Crowd** | Packed / Busy / Filling Up / Empty | `#FF3B57` / `#FF9F1C` / `#2EE66B` / `#8A8A9A` | ✅ Set — always with a text label |
 
 **Criteria for the accent color — any choice must pass all five:**
-1. Pops on `#0D0D13` without burning the eye
+1. Pops on `#09090F` without burning the eye
 2. Reads as nightlife/premium, not tech startup or corporate
 3. Works at small sizes (chips, nav dots, tags)
 4. Has a natural hover state (slightly lighter or more saturated)
@@ -68,9 +67,9 @@ The nightlife app that feels like a person — specifically, the most plugged-in
 
 | Role | Font | Weight | Status |
 |---|---|---|---|
-| **Display / wordmark** | Syne | Bold/geometric weights | ✅ Set |
-| **Heading** | Syne | — | ✅ Set |
-| **Body** | Inter | — | ✅ Set |
+| **Display / wordmark** | Neon script (Dancing Script) for logo / single hero word only | 700 | ✅ Set (2026-12 redesign) |
+| **Heading** | Inter (variable) | 750–850 | ✅ Set — replaced Syne, which read too wide / sci-fi |
+| **Body** | Inter | 400–600 | ✅ Set |
 | **Labels / chips** | Inter | — | ✅ Set (default; revisit if chips need a distinct feel from body copy) |
 
 **Criteria for typography — any pairing must pass all four:**

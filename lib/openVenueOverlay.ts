@@ -2,7 +2,7 @@
 // score-weighted glow in liveDensityOverlay.ts. Same brand-green OverlayView
 // approach (see that file for why this isn't google.maps.visualization),
 // but flat radius/opacity since "open" is a boolean, not a scored signal.
-const GLOW_COLOR_RGB = "34, 197, 94"; // brand accent #22C55E
+const GLOW_COLOR_RGB = "46, 230, 107"; // brand green #2EE66B (--green token in app/globals.css)
 const RADIUS_PX = 32;
 const OPACITY = 0.18;
 

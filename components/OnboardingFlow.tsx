@@ -401,7 +401,7 @@ export default function OnboardingFlow() {
       <main className="relative flex flex-col justify-between min-h-dvh px-6 pt-24 pb-10">
         <SkipCorner onClick={() => skipFrom("location")} />
         <div key="location" className="animate-fadeUp opacity-0">
-          <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-6 bg-[#1A1A1A] border border-[#2E2E2E]">
+          <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-6 bg-surface border border-line">
             <svg className="w-[22px] h-[22px] text-accent" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round">
               <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
               <circle cx="12" cy="10" r="3" />
@@ -442,7 +442,7 @@ export default function OnboardingFlow() {
     return (
       <main className="relative flex flex-col justify-between min-h-dvh px-6 pt-24 pb-10">
         <div key="email" className="animate-fadeUp opacity-0">
-          <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-6 bg-[#1A1A1A] border border-[#2E2E2E]">
+          <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-6 bg-surface border border-line">
             <svg className="w-[22px] h-[22px] text-accent" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round">
               <path d="M3 5h18v14H3z" />
               <path d="m3 6 9 7 9-7" />
@@ -462,7 +462,7 @@ export default function OnboardingFlow() {
                   placeholder="you@email.com"
                   autoComplete="email"
                   inputMode="email"
-                  className="w-full rounded-xl bg-[#1A1A1A] border border-[#2E2E2E] px-4 py-4 text-sm text-white placeholder:text-muted/60 focus:outline-none focus:border-accent/50 transition-colors"
+                  className="w-full rounded-xl bg-surface border border-line px-4 py-4 text-sm text-white placeholder:text-muted/60 focus:outline-none focus:border-accent/50 transition-colors"
                 />
                 {emailError && <p className="text-red-300 text-xs">{emailError}</p>}
                 <PrimaryButton type="submit" disabled={emailLoading || !email.trim()}>
@@ -486,7 +486,7 @@ export default function OnboardingFlow() {
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   maxLength={6}
-                  className="w-full rounded-xl bg-[#1A1A1A] border border-[#2E2E2E] px-4 py-4 text-center text-2xl font-display tracking-[0.5em] text-white placeholder:text-muted/30 focus:outline-none focus:border-accent/50 transition-colors"
+                  className="w-full rounded-xl bg-surface border border-line px-4 py-4 text-center text-2xl font-display tracking-[0.5em] text-white placeholder:text-muted/30 focus:outline-none focus:border-accent/50 transition-colors"
                 />
                 {emailError && <p className="text-red-300 text-xs">{emailError}</p>}
                 <PrimaryButton type="submit" disabled={emailLoading || code.length !== 6}>
@@ -515,7 +515,7 @@ export default function OnboardingFlow() {
     return (
       <main className="relative flex flex-col justify-between min-h-dvh px-6 pt-24 pb-10">
         <div className="animate-fadeUp opacity-0">
-          <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-6 bg-[#1A1A1A] border border-[#2E2E2E]">
+          <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-6 bg-surface border border-line">
             <svg className="w-[22px] h-[22px] text-accent" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" />
               <path d="M4 20a8 8 0 1 1 16 0" />
@@ -577,7 +577,7 @@ function ValueScreen({ onNext, onSkip }: { onNext: () => void; onSkip: () => voi
         {VALUE_CARDS.map((c, i) => (
           <div
             key={c.name}
-            className="w-full rounded-2xl px-4 py-3 flex items-center gap-3 bg-[#1A1A1A] border border-[#2E2E2E] transition-all duration-500"
+            className="w-full rounded-2xl px-4 py-3 flex items-center gap-3 bg-surface border border-line transition-all duration-500"
             style={{
               opacity: visible > i ? 1 : 0,
               transform: visible > i ? "translateY(0)" : "translateY(16px)",
@@ -798,7 +798,7 @@ function PicksScreen({
             <button
               key={venue.id ?? venue.name}
               onClick={() => onSelectVenue(venue)}
-              className="w-full text-left rounded-2xl px-4 py-3.5 bg-[#1A1A1A] border border-[#2E2E2E] animate-fadeUp opacity-0 active:scale-[0.98] transition-transform"
+              className="w-full text-left rounded-2xl px-4 py-3.5 bg-surface border border-line animate-fadeUp opacity-0 active:scale-[0.98] transition-transform"
               style={{ animationDelay: `${i * 120}ms` }}
             >
               <div className="flex items-start justify-between gap-2">

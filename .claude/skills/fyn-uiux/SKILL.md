@@ -45,35 +45,49 @@ Primary actions live in the bottom 60% of the screen. Nothing important in the t
 **Fill in with your actual values — these are placeholders:**
 
 ### Colors
+Updated 2026-12-14 (redesign). Source of truth in code: `app/globals.css` `:root`
+tokens, mapped to Tailwind names in `tailwind.config.ts`.
 ```
-Background:       #0D0D13  (near-black, locked brand token)
-Surface:          #1A1A1A  (cards, panels)
-Surface elevated: #242424  (modals, dropdowns)
-Border:           #2E2E2E  (subtle dividers)
+Background:       #09090F  --bg        (bg-background)
+Surface:          #14141D  --surface   (bg-surface, cards)
+Surface elevated: #1C1C28  --surface-2 (bg-surface-2, sheets/modals/tags)
+Border:           #262633  --border    (border-line / border-card-border)
 
-Primary accent:   #22C55E  (electric green — locked brand token, primary)
-Secondary accent: Hot pink (locked brand token — used for "Tonight's" in the
-                   Picks header treatment; pair sparingly with electric green,
-                   don't let both compete for attention on the same element)
-Accent hover:     [slightly lighter/more saturated version of whichever accent is active]
+Green:            #2EE66B  --green     (accent) — CTAs + active states ONLY
+Green hover:      #5BF08A  --green-hover
+Pink:             #FF4FD8  --pink      (accent-pink) — logo/hero word + saved
+                   hearts; not general body UI
 
-Text primary:     #FFFFFF
-Text secondary:   #A0A0A0
-Text muted:       #606060
+Text primary:     #FFFFFF  --text
+Text secondary:   #B9B9C7  --text-secondary (text-muted) — never darker on dark
 
-Success:          #22C55E
-Error:            #EF4444
-Warning:          #F59E0B
+Crowd (always with a text label, never color alone):
+  Packed     #FF3B57  --crowd-packed
+  Busy       #FF9F1C  --crowd-busy
+  Filling Up #2EE66B  --crowd-filling
+  Empty      #8A8A9A  --crowd-empty
+  No recent report (or > 90 min old) → no dot, "No recent reports"
+
+Radius: tag 8 · thumb 12 · card 16 · sheet 24 (rounded-tag/-thumb/-card/-sheet)
+Spacing: Tailwind 4px scale; page gutter 20px (px-gutter)
 ```
 
 ### Typography
 ```
-Display (headings):  Syne  (locked brand token — personality font, use for
-                      headlines, section titles, the "Tonight's Picks" header)
-Body:                Inter  (locked brand token — body copy, labels, data)
-Mono (code/labels):  [e.g. JetBrains Mono — for any data display]
+One family: Inter (variable) for headings and UI. Syne was dropped in the
+2026-12 redesign (too wide / sci-fi). Neon script (Dancing Script,
+font-script) only for the logo or a single hero word.
 
-Scale:
+Type scale (Tailwind fontSize tokens):
+  text-title       31px / 850  page titles
+  text-section     19px / 750  section headings
+  text-card-title  15px / 700  card + row titles
+  text-meta        12.5px      meta lines, secondary color
+
+Shared components: components/ui/{Chip,CrowdPill,SectionHeader,Tag}.tsx,
+components/SaveButton.tsx (pink heart).
+
+Legacy generic scale (Tailwind defaults):
   xs:   12px / 16px line height
   sm:   14px / 20px
   base: 16px / 24px
@@ -174,7 +188,7 @@ Stick to Tailwind's scale. Common values: 4 (16px), 6 (24px), 8 (32px), 12 (48px
 When reviewing any existing page or screen — not just new design — run it through all three lenses. A page that passes two out of three still needs work.
 
 ### 1. Premium feel
-Does it look and behave like a real, funded product, or like a bootcamp project? Check spacing, motion, hierarchy, and whether the brand tokens above (Syne, electric green, hot pink, near-black) are actually landing on the page — not just present somewhere in the CSS.
+Does it look and behave like a real, funded product, or like a bootcamp project? Check spacing, motion, hierarchy, and whether the brand tokens above (Inter headings, #2EE66B green for CTAs only, neon pink for the hero word, #09090F near-black) are actually landing on the page — not just present somewhere in the CSS.
 
 ### 2. Right data
 Is this page capturing or surfacing what it actually needs to — for the user, and eventually for partners — without bolting on fields nobody's asked for yet? Under-collecting and over-collecting are both failures here.

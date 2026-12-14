@@ -1,33 +1,16 @@
 import type { Metadata, Viewport } from "next";
-import { Bebas_Neue, Outfit, Syne, Inter, Dancing_Script } from "next/font/google";
+import { Inter, Dancing_Script } from "next/font/google";
 import { Analytics } from "@vercel/analytics/react";
 import InstallPrompt from "@/components/InstallPrompt";
 import PostHogProvider from "@/components/PostHogProvider";
 import AppShell from "@/components/AppShell";
 import "./globals.css";
 
-const bebasNeue = Bebas_Neue({
-  subsets: ["latin"],
-  weight: "400",
-  variable: "--font-bebas",
-});
-
-const outfit = Outfit({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
-  variable: "--font-outfit",
-});
-
-const syne = Syne({
-  subsets: ["latin"],
-  weight: ["400", "600", "700", "800"],
-  variable: "--font-syne",
-  display: "swap",
-});
-
+// Variable Inter (no fixed weight list) so headings can use heavy weights
+// like the 850 page-title weight. Syne (the wide display face), Bebas Neue
+// and Outfit were dropped in the 2026-12 redesign.
 const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
   variable: "--font-inter",
   display: "swap",
 });
@@ -67,8 +50,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${syne.variable} ${inter.variable} ${dancingScript.variable}`}>
-      <body className={`${bebasNeue.variable} ${outfit.variable} font-body antialiased`}>
+    <html lang="en" className={`${inter.variable} ${dancingScript.variable}`}>
+      <body className="font-body antialiased">
         <PostHogProvider>
           <AppShell>{children}</AppShell>
           <InstallPrompt />

@@ -3,8 +3,40 @@
 @tailwind utilities;
 
 :root {
-  --background: #09090f;
-  --foreground: #ffffff;
+  /* Design tokens — single source of truth (see CLAUDE.md "Design direction").
+     Colors are space-separated RGB channels so Tailwind opacity modifiers
+     (bg-accent/15, text-muted/60) keep working; tailwind.config.ts maps the
+     utility names onto these. Use rgb(var(--token)) in raw CSS. */
+  --bg: 9 9 15; /* #09090F */
+  --surface: 20 20 29; /* #14141D cards */
+  --surface-2: 28 28 40; /* #1C1C28 sheets, modals, raised */
+  --border: 38 38 51; /* #262633 */
+  --text: 255 255 255;
+  --text-secondary: 185 185 199; /* #B9B9C7 — never go darker on dark bg */
+  --green: 46 230 107; /* #2EE66B — CTAs + active states only */
+  --green-hover: 91 240 138; /* #5BF08A */
+  --pink: 255 79 216; /* #FF4FD8 — brand accent (logo/hero word, saved) */
+
+  /* Crowd — always paired with a text label, never color alone */
+  --crowd-packed: 255 59 87; /* #FF3B57 */
+  --crowd-busy: 255 159 28; /* #FF9F1C */
+  --crowd-filling: 46 230 107; /* #2EE66B */
+  --crowd-empty: 138 138 154; /* #8A8A9A */
+
+  /* Radius scale */
+  --radius-sm: 8px; /* tags */
+  --radius-md: 12px; /* thumbnails, inputs */
+  --radius-lg: 16px; /* cards */
+  --radius-xl: 24px; /* bottom sheets */
+
+  /* Spacing scale (4px base — matches Tailwind's default scale) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px; /* page gutter (px-5) */
+  --space-6: 24px; /* gap between home sections */
+  --space-8: 32px;
 }
 
 * {
@@ -12,8 +44,8 @@
 }
 
 body {
-  color: var(--foreground);
-  background-color: var(--background);
+  color: rgb(var(--text));
+  background-color: rgb(var(--bg));
   background-image:
     radial-gradient(ellipse 90% 55% at 50% -5%, rgba(123, 92, 255, 0.14), transparent 55%),
     radial-gradient(ellipse 80% 50% at 20% 0%, rgba(255, 107, 53, 0.15), transparent 60%),
@@ -46,29 +78,29 @@ body::after {
   }
 
   .glass-card {
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 16px;
+    background: rgb(var(--surface) / 0.85);
+    border: 1px solid rgb(var(--border));
+    border-radius: var(--radius-lg);
     backdrop-filter: blur(12px);
   }
 
   .text-neon-pink {
-    color: #ff54c8;
+    color: rgb(var(--pink));
     text-shadow:
       0 0 2px #fff,
-      0 0 6px rgba(255, 20, 147, 0.95),
-      0 0 16px rgba(255, 20, 147, 0.75),
-      0 0 32px rgba(255, 20, 147, 0.5),
-      0 0 56px rgba(255, 20, 147, 0.3);
+      0 0 6px rgb(var(--pink) / 0.95),
+      0 0 16px rgb(var(--pink) / 0.75),
+      0 0 32px rgb(var(--pink) / 0.5),
+      0 0 56px rgb(var(--pink) / 0.3);
   }
 
   .text-neon-green {
-    color: #4ee88a;
+    color: rgb(var(--green));
     text-shadow:
       0 0 2px #fff,
-      0 0 6px rgba(34, 197, 94, 0.95),
-      0 0 16px rgba(34, 197, 94, 0.75),
-      0 0 32px rgba(34, 197, 94, 0.5),
-      0 0 56px rgba(34, 197, 94, 0.3);
+      0 0 6px rgb(var(--green) / 0.95),
+      0 0 16px rgb(var(--green) / 0.75),
+      0 0 32px rgb(var(--green) / 0.5),
+      0 0 56px rgb(var(--green) / 0.3);
   }
 }

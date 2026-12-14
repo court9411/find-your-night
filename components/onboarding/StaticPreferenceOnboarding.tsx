@@ -170,7 +170,7 @@ export default function StaticPreferenceOnboarding({ onComplete }: Props) {
                   key={opt}
                   onClick={() => toggleActivity(opt)}
                   className={`px-4 py-3 rounded-2xl flex items-center gap-2 text-sm font-semibold transition-all active:scale-95 ${
-                    isOn ? "bg-accent text-black animate-cardPop shadow-[0_0_16px_rgba(34,197,94,0.35)]" : "bg-transparent text-white border border-[#2E2E2E]"
+                    isOn ? "bg-accent text-black animate-cardPop shadow-[0_0_16px_rgb(var(--green)/0.35)]" : "bg-transparent text-white border border-line"
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
@@ -208,7 +208,7 @@ export default function StaticPreferenceOnboarding({ onComplete }: Props) {
                   key={opt}
                   onClick={() => toggleMusic(opt)}
                   className={`px-4 py-3 rounded-2xl text-sm font-semibold transition-all active:scale-95 ${
-                    isOn ? "bg-accent text-black animate-cardPop shadow-[0_0_16px_rgba(34,197,94,0.35)]" : "bg-transparent text-white border border-[#2E2E2E]"
+                    isOn ? "bg-accent text-black animate-cardPop shadow-[0_0_16px_rgb(var(--green)/0.35)]" : "bg-transparent text-white border border-line"
                   }`}
                 >
                   {opt}
@@ -245,7 +245,7 @@ export default function StaticPreferenceOnboarding({ onComplete }: Props) {
                 key={opt.value}
                 onClick={() => toggleBudget(opt.value)}
                 className={`w-full px-5 py-4 rounded-2xl flex items-center justify-between transition-all active:scale-[0.98] ${
-                  isOn ? "bg-accent animate-cardPop shadow-[0_0_16px_rgba(34,197,94,0.35)]" : "bg-transparent border border-[#2E2E2E]"
+                  isOn ? "bg-accent animate-cardPop shadow-[0_0_16px_rgb(var(--green)/0.35)]" : "bg-transparent border border-line"
                 }`}
               >
                 <span className={`font-display font-bold text-lg ${isOn ? "text-black" : "text-accent"}`}>

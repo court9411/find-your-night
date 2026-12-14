@@ -5,7 +5,7 @@ import { LiveDensityVenue } from "@/lib/checkin";
 // hand-rolled replacement: one radial-gradient glow div per "live"-tier
 // venue, positioned via OverlayView's own projection so it stays correct
 // across pan/zoom, same as HeatmapLayer would have.
-const GLOW_COLOR_RGB = "34, 197, 94"; // brand accent #22C55E
+const GLOW_COLOR_RGB = "46, 230, 107"; // brand green #2EE66B (--green token in app/globals.css)
 
 // live_score has no fixed ceiling (it's a decayed sum, see
 // get_venue_live_density's half-life logic) and there's no real check-in

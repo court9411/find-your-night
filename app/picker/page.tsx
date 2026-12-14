@@ -233,8 +233,8 @@ export default function SmartNightPicker() {
                   onClick={() => setNightOrDay(opt.value)}
                   className={`w-full px-5 py-4 rounded-2xl flex flex-col items-start text-left transition-all active:scale-[0.98] ${
                     isOn
-                      ? "bg-accent animate-cardPop shadow-[0_0_16px_rgba(34,197,94,0.35)]"
-                      : "bg-transparent border border-[#2E2E2E]"
+                      ? "bg-accent animate-cardPop shadow-[0_0_16px_rgb(var(--green)/0.35)]"
+                      : "bg-transparent border border-line"
                   }`}
                 >
                   <span className={`font-display font-bold text-lg ${isOn ? "text-black" : "text-accent"}`}>{opt.label}</span>
@@ -271,8 +271,8 @@ export default function SmartNightPicker() {
                   onClick={() => setGroupSize(opt.value)}
                   className={`w-full px-5 py-4 rounded-2xl flex flex-col items-start text-left transition-all active:scale-[0.98] ${
                     isOn
-                      ? "bg-accent animate-cardPop shadow-[0_0_16px_rgba(34,197,94,0.35)]"
-                      : "bg-transparent border border-[#2E2E2E]"
+                      ? "bg-accent animate-cardPop shadow-[0_0_16px_rgb(var(--green)/0.35)]"
+                      : "bg-transparent border border-line"
                   }`}
                 >
                   <span className={`font-display font-bold text-lg ${isOn ? "text-black" : "text-accent"}`}>{opt.label}</span>

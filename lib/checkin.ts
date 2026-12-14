@@ -52,18 +52,22 @@ export const CROWD_LEVEL_OPTIONS: { value: CrowdLevel; label: string }[] = [
   { value: "packed", label: "Packed" },
 ];
 
-// Map pin colors per live crowd_level. No recent check-in data at all uses
-// the neutral gray. filling_up reuses the app's own accent green; busy/red
-// reuse the same orange-400/red-500 shades already used elsewhere in the
-// app (hours-closing-soon warning, form error states) rather than
-// inventing a new palette.
-export const NO_DATA_PIN_COLOR = "#71717A";
+// Map pin colors per live crowd_level — hex mirrors of the --crowd-* tokens
+// in app/globals.css (Google Maps markers need literal color strings, not
+// CSS variables). Keep the two in sync. No recent report = a dim neutral,
+// deliberately darker than "empty" so "nobody's there" and "nobody's
+// reported" never read as the same thing.
+export const NO_DATA_PIN_COLOR = "#4A4A58";
 export const CROWD_LEVEL_PIN_COLORS: Record<CrowdLevel, string> = {
-  empty: "#64748B",
-  filling_up: "#22C55E",
-  busy: "#FB923C",
-  packed: "#EF4444",
+  empty: "#8A8A9A",
+  filling_up: "#2EE66B",
+  busy: "#FF9F1C",
+  packed: "#FF3B57",
 };
+
+// A check-in report older than this no longer counts as live (CLAUDE.md
+// "Feed trust rules"): no crowd claim, show "No recent reports" instead.
+export const LIVE_REPORT_MAX_MINUTES = 90;
 
 export function crowdLevelPinColor(level: CrowdLevel | null | undefined): string {
   return level ? CROWD_LEVEL_PIN_COLORS[level] : NO_DATA_PIN_COLOR;

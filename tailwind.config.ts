@@ -8,26 +8,55 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      // Every color here maps onto a token in app/globals.css :root.
       colors: {
-        background: "#09090F",
-        foreground: "#FFFFFF",
-        muted: "rgba(255,255,255,0.4)",
+        background: "rgb(var(--bg) / <alpha-value>)",
+        foreground: "rgb(var(--text) / <alpha-value>)",
+        surface: {
+          DEFAULT: "rgb(var(--surface) / <alpha-value>)",
+          2: "rgb(var(--surface-2) / <alpha-value>)",
+        },
+        line: "rgb(var(--border) / <alpha-value>)",
+        // Secondary text. Was white/40 (~#6B6B70 on bg) — too dim outdoors.
+        muted: "rgb(var(--text-secondary) / <alpha-value>)",
         accent: {
-          DEFAULT: "#22C55E",
-          hover: "#4ADE80",
+          DEFAULT: "rgb(var(--green) / <alpha-value>)",
+          hover: "rgb(var(--green-hover) / <alpha-value>)",
           dim: "#052e16",
-          // Section accent colors from the brand palette (Neon Vibes concept) —
-          // used to color-code rail headers/icons/match-reason text per section.
-          pink: "#FF3DBB",
+          pink: "rgb(var(--pink) / <alpha-value>)",
+          // Legacy rail-section colors; revisit when home sections are rebuilt.
           amber: "#FFC857",
           purple: "#B43DFF",
         },
-        card: "rgba(255,255,255,0.04)",
-        "card-border": "rgba(255,255,255,0.08)",
+        crowd: {
+          packed: "rgb(var(--crowd-packed) / <alpha-value>)",
+          busy: "rgb(var(--crowd-busy) / <alpha-value>)",
+          filling: "rgb(var(--crowd-filling) / <alpha-value>)",
+          empty: "rgb(var(--crowd-empty) / <alpha-value>)",
+        },
+        card: "rgb(var(--surface) / <alpha-value>)",
+        "card-border": "rgb(var(--border) / <alpha-value>)",
+      },
+      borderRadius: {
+        tag: "var(--radius-sm)",
+        thumb: "var(--radius-md)",
+        card: "var(--radius-lg)",
+        sheet: "var(--radius-xl)",
+      },
+      spacing: {
+        gutter: "var(--space-5)",
+      },
+      // Type scale. Inter (variable) carries both headings and UI; the neon
+      // script (font-script) is only for the logo/hero word.
+      fontSize: {
+        title: ["31px", { lineHeight: "1.1", letterSpacing: "-0.02em", fontWeight: "850" }],
+        section: ["19px", { lineHeight: "1.25", letterSpacing: "-0.01em", fontWeight: "750" }],
+        "card-title": ["15px", { lineHeight: "1.3", fontWeight: "700" }],
+        meta: ["12.5px", { lineHeight: "1.4" }],
       },
       fontFamily: {
-        display: ["var(--font-syne)", "sans-serif"],
-        body: ["var(--font-inter)", "sans-serif"],
+        display: ["var(--font-inter)", "system-ui", "sans-serif"],
+        body: ["var(--font-inter)", "system-ui", "sans-serif"],
         script: ["var(--font-script)", "cursive"],
       },
       keyframes: {
@@ -55,9 +84,9 @@ const config: Config = {
           "50%": { transform: "translateY(-18px) scale(1.05)" },
         },
         pulseRing: {
-          "0%": { boxShadow: "0 0 0 0 rgba(34,197,94,0.5)" },
-          "70%": { boxShadow: "0 0 0 22px rgba(34,197,94,0)" },
-          "100%": { boxShadow: "0 0 0 0 rgba(34,197,94,0)" },
+          "0%": { boxShadow: "0 0 0 0 rgb(var(--green) / 0.5)" },
+          "70%": { boxShadow: "0 0 0 22px rgb(var(--green) / 0)" },
+          "100%": { boxShadow: "0 0 0 0 rgb(var(--green) / 0)" },
         },
         cardPop: {
           "0%": { transform: "scale(1)" },

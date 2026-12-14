@@ -1,5 +1,7 @@
 "use client";
 
+import Chip from "@/components/ui/Chip";
+
 export default function ChipGroup({
   label,
   options,
@@ -28,18 +30,9 @@ export default function ChipGroup({
       <p className="text-xs text-muted font-semibold uppercase tracking-wider">{label}</p>
       <div className="flex flex-wrap gap-2">
         {options.map((opt) => (
-          <button
-            key={opt}
-            type="button"
-            onClick={() => toggle(opt)}
-            className={`rounded-full px-3 py-1.5 text-sm font-semibold transition-colors active:scale-95 ${
-              selected.includes(opt)
-                ? "bg-accent text-black"
-                : "bg-white/[0.06] border border-card-border text-muted hover:text-white"
-            }`}
-          >
+          <Chip key={opt} active={selected.includes(opt)} onClick={() => toggle(opt)}>
             {labels?.[opt] ?? opt}
-          </button>
+          </Chip>
         ))}
       </div>
     </div>

@@ -10,7 +10,7 @@ export default function OnboardingProgress({ step, total }: Props) {
     <div className="relative z-10 mb-5">
       <div className="h-[3px] w-full rounded-full overflow-hidden bg-[#242424]">
         <div
-          className="h-full rounded-full bg-accent shadow-[0_0_8px_rgba(34,197,94,0.7)] transition-all duration-300"
+          className="h-full rounded-full bg-accent shadow-[0_0_8px_rgb(var(--green)/0.7)] transition-all duration-300"
           style={{ width: `${(step / total) * 100}%` }}
         />
       </div>
