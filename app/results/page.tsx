@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Moon, Sparkle, Star } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { Venue } from "@/lib/types";
 import { sortByProximity, Coords } from "@/lib/geo";
 import { readCachedCoords, GEO_COORDS_KEY, GEO_DENIED_KEY } from "@/lib/geoStorage";
@@ -11,7 +11,6 @@ import { RESULTS_KEY, RESULT_BACK_KEY } from "@/lib/storageKeys";
 import { LineupSection } from "@/components/LineupSection";
 import { BigShowsSection } from "@/components/BigShowsSection";
 import { RailSection } from "@/components/RailSection";
-import TonightRail from "@/components/TonightRail";
 import { RailConfig } from "@/lib/homeRails";
 import { track } from "@/lib/analytics";
 import { getRankedVenues } from "@/lib/scoring";
@@ -19,10 +18,50 @@ import { getAnonId } from "@/lib/anon";
 import { createClient } from "@/lib/supabase/client";
 import HostEventLink from "@/components/HostEventLink";
 import PicksSearch from "@/components/PicksSearch";
-import PickerEntryCard from "@/components/PickerEntryCard";
+import AppHeader from "@/components/AppHeader";
+import LocationPill from "@/components/home/LocationPill";
+import HappeningSection from "@/components/home/HappeningSection";
+import FindMyNightBanner from "@/components/home/FindMyNightBanner";
+import Chip from "@/components/ui/Chip";
+import { HappeningResponse, HappeningItem, HomeWindow, isHappeningNow, MIN_SECTION_ITEMS } from "@/lib/happening";
 import DidYouGoCard from "@/components/DidYouGoCard";
 import VisitSurveyModal from "@/components/VisitSurveyModal";
 import { PendingVisit } from "@/lib/visitSurvey";
+
+const HOME_WINDOWS: { value: HomeWindow; label: string }[] = [
+  { value: "now", label: "Now" },
+  { value: "tonight", label: "Tonight" },
+  { value: "weekend", label: "Weekend" },
+];
+
+const WINDOW_TITLES: Record<HomeWindow, string> = {
+  now: "Happening now",
+  tonight: "Happening tonight",
+  weekend: "This weekend",
+};
+
+const EMPTY_COPY: Record<HomeWindow, string> = {
+  now: "Nothing on in the next hour.",
+  tonight: "Nothing posted for tonight yet — check back soon.",
+  weekend: "Nothing posted for this weekend yet.",
+};
+
+const HEADER_DATE_FMT = new Intl.DateTimeFormat("en-US", {
+  weekday: "long",
+  month: "short",
+  day: "numeric",
+  timeZone: "America/New_York",
+});
+
+async function fetchHappening(body: Record<string, unknown>): Promise<HappeningResponse> {
+  const res = await fetch("/api/home/happening", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) return { items: [], live: [] };
+  return res.json();
+}
 
 function TonightContent() {
   const params = useSearchParams();
@@ -108,6 +147,10 @@ function TonightContent() {
   const [pendingVisit, setPendingVisit] = useState<PendingVisit | null>(null);
   const [surveyOpen, setSurveyOpen] = useState(false);
   const [searchActive, setSearchActive] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [homeWindow, setHomeWindow] = useState<HomeWindow>("tonight");
+  const [happening, setHappening] = useState<HappeningResponse | null>(null);
+  const [weekendItems, setWeekendItems] = useState<HappeningItem[] | null>(null);
 
   async function fetchPendingVisit() {
     try {
@@ -226,6 +269,53 @@ function TonightContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userCoords.lat, userCoords.lng, userId, locationReady]);
 
+  // Top-of-page section: tonight's items + live reports. Same gating as the
+  // venues fetch — never query against the fallback coords mid-resolve.
+  useEffect(() => {
+    if (!locationReady) return;
+    let cancelled = false;
+    setHappening(null);
+    fetchHappening({ window: "tonight", userId, anonId: getAnonId(), lat: userCoords.lat, lng: userCoords.lng })
+      .then((data) => {
+        if (!cancelled) setHappening(data);
+      })
+      .catch((err) => {
+        console.error("Failed to load happening section:", err);
+        if (!cancelled) setHappening({ items: [], live: [] });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userCoords.lat, userCoords.lng, userId, locationReady]);
+
+  // Weekend loads lazily, the first time its chip is picked.
+  useEffect(() => {
+    if (homeWindow !== "weekend" || weekendItems !== null) return;
+    let cancelled = false;
+    fetchHappening({ window: "weekend" })
+      .then((data) => {
+        if (!cancelled) setWeekendItems(data.items);
+      })
+      .catch(() => {
+        if (!cancelled) setWeekendItems([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [homeWindow, weekendItems]);
+
+  const windowItems: HappeningItem[] | null =
+    homeWindow === "weekend"
+      ? weekendItems
+      : happening === null
+        ? null
+        : homeWindow === "now"
+          ? happening.items.filter((i) => isHappeningNow(i))
+          : happening.items;
+
+  // Distance only when the location is a real fix, never the fallback.
+  const distanceCoords = isPrecise ? userCoords : null;
+
   // Re-fetch after any outcome — "not this time" writes a row so the next
   // saved-and-passed event (if any) surfaces; abandoning the survey writes
   // nothing, so the same prompt correctly reappears.
@@ -235,100 +325,105 @@ function TonightContent() {
     fetchPendingVisit();
   }
 
+  const subtitle = [
+    HEADER_DATE_FMT.format(new Date()),
+    happening && happening.live.length >= MIN_SECTION_ITEMS ? `${happening.live.length} spots live` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <main className="flex flex-col min-h-screen pb-12">
-      {/* Header */}
-      <div className="relative flex flex-col items-center px-5 pt-8 pb-5 text-center overflow-hidden">
-        {/* Decorative star/sparkle scatter around the neon lockup — stroke
-            explicitly off (fill-only), same convention VenueRailCard's Moon
-            fallback already uses: leaving lucide's default stroke on top of
-            a fill renders these as bulky plus-signs at small sizes instead
-            of delicate glints. */}
-        <Sparkle
-          className="absolute top-3 left-9 text-accent-pink fill-current"
-          size={14}
-          stroke="none"
-          style={{ filter: "drop-shadow(0 0 4px rgba(255,20,147,0.8))" }}
-          aria-hidden
-        />
-        <Star
-          className="absolute top-0 left-1/2 -translate-x-24 text-amber-300 fill-current"
-          size={16}
-          stroke="none"
-          style={{ filter: "drop-shadow(0 0 5px rgba(253,224,71,0.85))" }}
-          aria-hidden
-        />
-        <Sparkle
-          className="absolute top-16 left-6 text-accent-pink/80 fill-current"
-          size={10}
-          stroke="none"
-          style={{ filter: "drop-shadow(0 0 3px rgba(255,20,147,0.7))" }}
-          aria-hidden
-        />
-        <Star
-          className="absolute top-7 right-20 text-amber-300/90 fill-current"
-          size={11}
-          stroke="none"
-          style={{ filter: "drop-shadow(0 0 4px rgba(253,224,71,0.75))" }}
-          aria-hidden
-        />
-        <Sparkle
-          className="absolute bottom-6 right-11 text-accent-pink/80 fill-current"
-          size={12}
-          stroke="none"
-          style={{ filter: "drop-shadow(0 0 4px rgba(255,20,147,0.7))" }}
-          aria-hidden
-        />
+      <AppHeader
+        right={
+          <>
+            <LocationPill />
+            <button
+              type="button"
+              onClick={() => setSearchOpen((o) => !o)}
+              aria-label={searchOpen ? "Close search" : "Search venues and events"}
+              aria-expanded={searchOpen}
+              className="w-11 h-11 -mr-2 flex items-center justify-center rounded-full text-foreground active:opacity-70"
+            >
+              {searchOpen ? <X size={20} aria-hidden /> : <Search size={20} aria-hidden />}
+            </button>
+          </>
+        }
+      />
 
-        {/* Crescent moon neon outline, arcing behind the lockup — kept
-            small and tucked behind the text rather than overlapping the
-            profile button (lucide strokes scale with `size`, so a 110px
-            icon at strokeWidth 1.25 rendered much heavier than intended). */}
-        <Moon
-          className="absolute top-11 right-1 text-[#ff54c8]/90"
-          size={72}
-          strokeWidth={0.75}
-          style={{ filter: "drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px rgba(255,20,147,0.7))" }}
-          aria-hidden
-        />
-
-        <h1 className="relative z-10 font-script text-5xl sm:text-6xl leading-[0.95]">
-          <span className="text-neon-pink block">Tonight&apos;s</span>
-          <span className="text-neon-green block -mt-2">Picks</span>
-        </h1>
-
-        <div className="relative z-10 flex items-center gap-2.5 mt-3 text-accent-pink/60">
-          <span className="tracking-[6px] text-xs">•••</span>
-          <span className="text-lg" aria-hidden>🍸</span>
-          <span className="tracking-[6px] text-xs">•••</span>
+      {/* Search — hides the normal feed while a query is active */}
+      {searchOpen && (
+        <div className="pt-1">
+          <PicksSearch userId={userId} onActiveChange={setSearchActive} autoFocus />
         </div>
-
-        <p className="relative z-10 text-sm text-muted mt-3 max-w-[16rem]">
-          Handpicked spots &amp; events to make your night unforgettable.
-        </p>
-      </div>
-
-      {/* Search venues & events — hides the normal rails while active */}
-      <PicksSearch userId={userId} onActiveChange={setSearchActive} />
+      )}
 
       {!searchActive && (
         <>
-      <div className="pb-4">
-        <PickerEntryCard />
+      <div className="px-gutter pt-3">
+        <h1 className="text-title">
+          Tonight in{" "}
+          <span className="font-script font-normal text-neon-pink text-[36px] leading-none">Cincinnati</span>
+        </h1>
+        <p className="mt-1.5 text-meta text-muted">{subtitle}</p>
       </div>
 
-      {/* The Lineup — promoter events, first rail on the page per Courtney's
-          request. Fully self-contained (fetches its own data on mount,
-          self-hides when empty) so it's safe to render ahead of the
-          venues loading/error state below. */}
-      <LineupSection userId={userId} />
+      {/* Time chips — Now filters tonight's items client-side; Weekend
+          loads its own set (see app/api/home/happening). */}
+      <div className="flex gap-2 px-gutter pt-4 pb-5" role="group" aria-label="When">
+        {HOME_WINDOWS.map((w) => (
+          <Chip key={w.value} active={homeWindow === w.value} onClick={() => setHomeWindow(w.value)}>
+            {w.label}
+          </Chip>
+        ))}
+      </div>
 
-      {/* Tonight — events-first (get_tonight_rail), falling back to
-          live-density-ranked venues only when tonight's event count is
-          thin. Fully self-contained like Lineup above, independent of the
-          venues fetch/loading/error state below. */}
-      <div className="pt-2">
-        <TonightRail userId={userId} lat={userCoords.lat} lng={userCoords.lng} precise={isPrecise} />
+      <div className="flex flex-col gap-6">
+        {happening && happening.live.length >= MIN_SECTION_ITEMS && (
+          <HappeningSection
+            title="Live right now"
+            items={happening.live}
+            userId={userId}
+            userCoords={distanceCoords}
+            live
+          />
+        )}
+
+        {windowItems === null ? (
+          <div className="flex gap-3 overflow-hidden px-gutter" aria-hidden>
+            {[0, 1].map((i) => (
+              <div key={i} className="flex-none w-56 h-64 rounded-card bg-surface animate-pulse" />
+            ))}
+          </div>
+        ) : windowItems.length >= MIN_SECTION_ITEMS ? (
+          <HappeningSection
+            title={WINDOW_TITLES[homeWindow]}
+            items={windowItems}
+            userId={userId}
+            userCoords={distanceCoords}
+            seeMoreHref={homeWindow === "tonight" ? "/rail/tonight" : undefined}
+          />
+        ) : (
+          <p className="px-gutter text-meta text-muted">
+            {EMPTY_COPY[homeWindow]}
+            {homeWindow !== "tonight" && (
+              <>
+                {" "}
+                <button type="button" onClick={() => setHomeWindow("tonight")} className="text-accent font-semibold">
+                  See tonight →
+                </button>
+              </>
+            )}
+          </p>
+        )}
+
+        <FindMyNightBanner />
+      </div>
+
+      {/* The Lineup — promoter events. Fully self-contained (fetches its
+          own data on mount, self-hides when empty). Rebuilt in Task 4. */}
+      <div className="pt-6">
+        <LineupSection userId={userId} />
       </div>
 
       {/* Loading skeleton */}

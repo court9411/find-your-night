@@ -37,15 +37,15 @@ function getTimeZoneOffsetMinutes(timeZone: string, date: Date): number {
 }
 
 /** Converts a Cincinnati-local wall-clock date+time into the real instant it occurs at. */
-function easternWallClockToInstant(dateStr: string, hour: number, minute: number): Date {
+export function easternWallClockToInstant(dateStr: string, hour: number, minute: number): Date {
   const [y, m, d] = dateStr.split("-").map(Number);
   const guess = new Date(Date.UTC(y, m - 1, d, hour, minute, 0));
   const offsetMinutes = getTimeZoneOffsetMinutes(CINCY_TZ, guess);
   return new Date(guess.getTime() - offsetMinutes * 60000);
 }
 
-/** Parses "7:00 PM" or "19:00" style time strings. Returns null if unparseable. */
-function parseTimeToHourMinute(time: string): { hour: number; minute: number } | null {
+/** Parses "7:00 PM", "19:00" or "19:00:00" (Ticketmaster) style time strings. Returns null if unparseable. */
+export function parseTimeToHourMinute(time: string): { hour: number; minute: number } | null {
   const trimmed = time.trim();
 
   const twelveHour = trimmed.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
@@ -55,7 +55,7 @@ function parseTimeToHourMinute(time: string): { hour: number; minute: number } |
     return { hour, minute: Number(twelveHour[2]) };
   }
 
-  const twentyFourHour = trimmed.match(/^(\d{1,2}):(\d{2})$/);
+  const twentyFourHour = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
   if (twentyFourHour) {
     return { hour: Number(twentyFourHour[1]), minute: Number(twentyFourHour[2]) };
   }
@@ -84,4 +84,22 @@ export function isEventOver(event: EventTimingInput, now: Date = new Date()): bo
     }
   }
   return event.date < getTonightDateString(now);
+}
+
+/**
+ * Real start/end instants for an event row's free-text date + times, in
+ * Cincinnati local time. end is null when end_time is missing/unparseable;
+ * an end earlier than the start is treated as running past midnight.
+ */
+export function getEventInstants(event: {
+  date: string;
+  start_time: string | null;
+  end_time: string | null;
+}): { start: Date | null; end: Date | null } {
+  const startParts = event.start_time ? parseTimeToHourMinute(event.start_time) : null;
+  const endParts = event.end_time ? parseTimeToHourMinute(event.end_time) : null;
+  const start = startParts ? easternWallClockToInstant(event.date, startParts.hour, startParts.minute) : null;
+  let end = endParts ? easternWallClockToInstant(event.date, endParts.hour, endParts.minute) : null;
+  if (start && end && end.getTime() <= start.getTime()) end = new Date(end.getTime() + 24 * 60 * 60 * 1000);
+  return { start, end };
 }

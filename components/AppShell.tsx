@@ -5,12 +5,15 @@ import AppHeader from "@/components/AppHeader";
 import BottomNav from "@/components/BottomNav";
 import { NAV_SPACE, TAB_ROUTES } from "@/lib/navConstants";
 
+// Tab routes that render their own header instead of the shared one:
+// /picker is a focused full-screen flow with its own close/back controls,
+// /results (Tonight) renders AppHeader itself with location + search.
+const OWN_HEADER_ROUTES = ["/picker", "/results"];
+
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const showNav = TAB_ROUTES.includes(pathname as (typeof TAB_ROUTES)[number]);
-  // The picker is a focused full-screen flow with its own close/back
-  // controls — the brand header would just eat vertical space there.
-  const showHeader = showNav && pathname !== "/picker";
+  const showHeader = showNav && !OWN_HEADER_ROUTES.includes(pathname);
 
   return (
     <>

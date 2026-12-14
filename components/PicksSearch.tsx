@@ -15,6 +15,8 @@ interface Props {
   userId: string | null;
   /** Lets the Picks page hide its normal rails while a search is active. */
   onActiveChange?: (active: boolean) => void;
+  /** Focus the input on mount (opened from the header search button). */
+  autoFocus?: boolean;
 }
 
 interface Results {
@@ -35,7 +37,7 @@ function eventDateLabel(dateStr: string): string {
   })}`;
 }
 
-export default function PicksSearch({ userId, onActiveChange }: Props) {
+export default function PicksSearch({ userId, onActiveChange, autoFocus = false }: Props) {
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [results, setResults] = useState<Results | null>(null);
@@ -109,6 +111,7 @@ export default function PicksSearch({ userId, onActiveChange }: Props) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search venues & events…"
+          autoFocus={autoFocus}
           aria-label="Search venues and events"
           className="w-full rounded-2xl bg-white/[0.06] border border-card-border pl-11 pr-10 py-3 text-sm placeholder:text-muted/60 focus:outline-none focus:border-accent/60 transition-colors"
         />
