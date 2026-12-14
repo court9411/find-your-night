@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { PendingEvent } from "@/lib/types";
 import EventListingCard from "@/components/EventListingCard";
 import CityFilterPicker from "@/components/CityFilterPicker";
-import { deleteExpiredEvents, todayDateString } from "@/lib/eventCleanup";
+import { todayDateString } from "@/lib/eventCleanup";
 import { SEASONAL_ENTRIES } from "@/lib/seasonal.config";
 import { resolveCityFromZip, ZIP_CODE_REGEX } from "@/lib/googleMaps";
 import { WhatsHappeningSection } from "@/components/WhatsHappeningSection";
@@ -39,7 +39,6 @@ export default async function CategoryEventsPage({ params, searchParams }: PageP
     ? "Big Shows 🎟️"
     : SEASONAL_ENTRIES.find((entry) => entry.category === category)?.label ?? category;
 
-  await deleteExpiredEvents();
 
   const today = todayDateString();
 
