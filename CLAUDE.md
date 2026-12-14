@@ -62,7 +62,7 @@ Keep the dark neon identity, make it content-first. **This section supersedes th
 - Background `#09090F`, card surface `#14141D`, borders `#262633`
 - Primary green `#2EE66B`: CTAs and active states **only**
 - Neon pink `#FF4FD8`: brand accent (logo / hero word), not body UI
-- Crowd: Packed `#FF3B57`, Filling up `#FF9F1C`, Chill `#2EE66B` — **always paired with a text label**, never color alone
+- Crowd uses the 4 levels `venue_checkins.crowd_level` already stores: Packed `#FF3B57`, Busy `#FF9F1C`, Filling Up `#2EE66B`, Empty `#8A8A9A`; no recent report = no dot, "No recent reports" text. **Always paired with a text label**, never color alone. (Crowd dots are the one allowed non-CTA use of green.)
 - Secondary text `#B9B9C7` or lighter on dark
 - Two typefaces max: display for headings, clean sans for UI. Neon script only for logo/hero word. No wide sci-fi display font.
 - No decorative stars/sparkles. Real flyer/photo imagery carries the color.
@@ -81,7 +81,7 @@ Keep the dark neon identity, make it content-first. **This section supersedes th
 If enforcing one of these needs an RPC change, it's a DB-session item (see Division of labor).
 
 ## Content supply
-- **Event submission (built)**: paste URL or upload flyer → Claude API extracts details → user confirms → `pending_events` → Courtney approves in `/admin`. Surfaces with `status = 'approved'` (image optional since 2026-12-14). Past events are set to `status = 'expired'` by the `expire_past_events()` RPC — **never delete events**; saved events, history and likes point at them.
+- **Event submission (built)**: paste URL or upload flyer → Claude API extracts details → user confirms → `pending_events` → Courtney approves in `/admin`. Surfaces with `status = 'approved'` (image optional since 2026-12-14). Past events are set to `status = 'expired'` by the `expire_past_events()` RPC — **never delete events**; saved events, history and likes point at them. Why: the "Did you go?" / "How was it?" survey fires *after* the event, Night History and reviews reference the event row, and past events are the raw material for the layer-4 data business. Expired rows never render, so keeping them costs nothing. If pruning is ever wanted, it's a DB-side job with a 30–90 day grace window, limited to events with no saves, likes or visits.
 - **Venue submission (built)**: `/submit/venue` → `pending_venues` → `approve_pending_venue()` (server-only; never callable by anon/authenticated).
 - **Muse (testing)**: Meta's personal AI agent is being tested as an automated submitter. It uses the public `/submit` flow under its own dedicated account; everything still goes through `/admin` approval. **No Muse-specific code** unless Courtney asks after the test. Duplicate detection in the approval queue is a planned DB-side item.
 
