@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Moon, Sparkle, Star } from "lucide-react";
 import { Venue } from "@/lib/types";
 import { sortByProximity, Coords } from "@/lib/geo";
@@ -26,7 +26,6 @@ import { PendingVisit } from "@/lib/visitSurvey";
 
 function TonightContent() {
   const params = useSearchParams();
-  const router = useRouter();
 
   const latParam = params.get("lat");
   const lngParam = params.get("lng");
@@ -240,25 +239,6 @@ function TonightContent() {
     <main className="flex flex-col min-h-screen pb-12">
       {/* Header */}
       <div className="relative flex flex-col items-center px-5 pt-8 pb-5 text-center overflow-hidden">
-        <button
-          onClick={() => router.push("/profile")}
-          aria-label="Profile"
-          className="absolute top-2 right-5 w-9 h-9 rounded-full bg-accent/20 border border-accent/30 flex items-center justify-center shrink-0 z-10"
-        >
-          <svg
-            className="w-5 h-5 text-white/70"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.5}
-            viewBox="0 0 24 24"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0z" />
-            <path d="M4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
-          </svg>
-        </button>
-
         {/* Decorative star/sparkle scatter around the neon lockup — stroke
             explicitly off (fill-only), same convention VenueRailCard's Moon
             fallback already uses: leaving lucide's default stroke on top of

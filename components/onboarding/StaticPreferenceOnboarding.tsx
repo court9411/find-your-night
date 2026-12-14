@@ -151,7 +151,7 @@ export default function StaticPreferenceOnboarding({ onComplete }: Props) {
 
   if (screen === "activity") {
     return (
-      <main className="relative flex flex-col justify-between min-h-dvh px-6 pt-24 pb-10">
+      <main className="relative flex flex-col justify-between min-h-[calc(100dvh_-_var(--nav-space,0px))] px-6 pt-24 pb-10">
         <SkipCorner onClick={() => finish()} />
         <HeroStars />
         <div>
@@ -190,7 +190,7 @@ export default function StaticPreferenceOnboarding({ onComplete }: Props) {
 
   if (screen === "music") {
     return (
-      <main className="relative flex flex-col justify-between min-h-dvh px-6 pt-24 pb-10">
+      <main className="relative flex flex-col justify-between min-h-[calc(100dvh_-_var(--nav-space,0px))] px-6 pt-24 pb-10">
         <SkipCorner onClick={() => finish()} />
         <HeroStars />
         <div>
@@ -227,7 +227,7 @@ export default function StaticPreferenceOnboarding({ onComplete }: Props) {
 
   // screen === "price"
   return (
-    <main className="relative flex flex-col justify-between min-h-dvh px-6 pt-24 pb-10">
+    <main className="relative flex flex-col justify-between min-h-[calc(100dvh_-_var(--nav-space,0px))] px-6 pt-24 pb-10">
       <SkipCorner onClick={() => finish()} />
       <HeroStars />
       <div>

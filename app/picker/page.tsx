@@ -218,7 +218,7 @@ export default function SmartNightPicker() {
 
   if (step === "night_or_day") {
     return (
-      <main className="relative flex flex-col justify-between min-h-dvh px-6 pt-24 pb-10">
+      <main className="relative flex flex-col justify-between min-h-[calc(100dvh_-_var(--nav-space,0px))] px-6 pt-24 pb-10">
         <CloseCorner onClick={() => router.push("/results")} />
         <div className="animate-fadeUp opacity-0">
           <h2 className="font-display font-bold text-white text-[28px]">Night person, or daytime adventure?</h2>
@@ -256,7 +256,7 @@ export default function SmartNightPicker() {
 
   if (step === "group_size") {
     return (
-      <main className="relative flex flex-col justify-between min-h-dvh px-6 pt-24 pb-10">
+      <main className="relative flex flex-col justify-between min-h-[calc(100dvh_-_var(--nav-space,0px))] px-6 pt-24 pb-10">
         <CloseCorner onClick={() => router.push("/results")} />
         <div className="animate-fadeUp opacity-0">
           <h2 className="font-display font-bold text-white text-[28px]">Who&apos;s coming tonight?</h2>
@@ -293,7 +293,7 @@ export default function SmartNightPicker() {
   }
 
   if (step === "checking") {
-    return <main className="min-h-dvh" />;
+    return <main className="min-h-[calc(100dvh_-_var(--nav-space,0px))]" />;
   }
 
   if (step === "onboarding") {
@@ -302,7 +302,7 @@ export default function SmartNightPicker() {
 
   if (step === "loading") {
     return (
-      <main className="flex flex-col items-center justify-center min-h-dvh px-6 gap-4 text-center">
+      <main className="flex flex-col items-center justify-center min-h-[calc(100dvh_-_var(--nav-space,0px))] px-6 gap-4 text-center">
         <span className="text-4xl animate-pulse" aria-hidden>
           🌙
         </span>
@@ -313,7 +313,7 @@ export default function SmartNightPicker() {
 
   if (step === "swipe") {
     return (
-      <main className="flex flex-col h-dvh px-3 pt-4 pb-4">
+      <main className="flex flex-col h-[calc(100dvh_-_var(--nav-space,0px))] px-3 pt-4 pb-4">
         <div className="flex items-center justify-between px-2 mb-1 shrink-0">
           <button onClick={() => router.push("/results")} className="flex items-center gap-1 text-muted text-sm active:opacity-70">
             <span aria-hidden>←</span>
@@ -341,7 +341,7 @@ export default function SmartNightPicker() {
 
   if (step === "empty") {
     return (
-      <main className="flex flex-col items-center justify-center min-h-dvh gap-4 px-5 text-center">
+      <main className="flex flex-col items-center justify-center min-h-[calc(100dvh_-_var(--nav-space,0px))] gap-4 px-5 text-center">
         <span className="text-5xl" aria-hidden>
           🌙
         </span>
@@ -359,7 +359,7 @@ export default function SmartNightPicker() {
   // step === "done"
   if (!winner) {
     return (
-      <main className="flex flex-col items-center justify-center min-h-dvh gap-4 px-5 text-center">
+      <main className="flex flex-col items-center justify-center min-h-[calc(100dvh_-_var(--nav-space,0px))] gap-4 px-5 text-center">
         <p className="text-muted">Couldn&apos;t land on a pick this time.</p>
         <button onClick={() => router.push("/results")} className="text-accent text-sm underline underline-offset-4">
           ← Back to Picks
