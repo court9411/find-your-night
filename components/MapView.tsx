@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { loadGoogleMaps } from "@/lib/googleMaps";
-import { DARK_MAP_STYLE } from "@/lib/mapStyle";
+import { DARK_MAP_STYLE, MAP_BACKGROUND } from "@/lib/mapStyle";
+import { shortName } from "@/lib/shortName";
 import { VenuePin, crowdLevelPinColor, crowdLevelLabel } from "@/lib/checkin";
 import { Coords } from "@/lib/geo";
 import { MapFilter, crowdText, liveLevel, pinMatchesFilter } from "@/lib/mapPins";
@@ -16,6 +17,9 @@ interface Props {
   /** Real device fix — drawn as the "you are here" dot. */
   userLocation: Coords | null;
   filter: MapFilter;
+  /** px from the map's top edge covered by floating controls (search,
+   *  chips) — labels never go under them. */
+  labelTopInset?: number;
   onPinClick: (venue: VenuePin) => void;
   /** Map came to rest — new center (drives the nearby list). */
   onIdle?: (center: Coords) => void;
@@ -29,8 +33,10 @@ interface Props {
  * instead of stock markers so each can carry a name label pill:
  * - dot color = crowd level from a ≤90-min report; neutral = no report
  * - labels: reported spots from zoom 14, every spot from zoom 15 (the
- *   default); overlapping labels are skipped, never stacked — reported
- *   and freshest spots win the space
+ *   default). A label is only drawn where it fits: fully on screen, below
+ *   the floating controls, not over another label and not over another
+ *   spot's dot. Reported (freshest first) spots win the space, then the
+ *   spots nearest the middle of the map. Names are shortened for labels.
  * - zoomed out, dots shrink instead of cluttering
  * - filtered-out pins dim and lose their label
  */
@@ -41,6 +47,7 @@ export default function MapView({
   focusCoords,
   userLocation,
   filter,
+  labelTopInset = 0,
   onPinClick,
   onIdle,
   onUserMove,
@@ -69,6 +76,9 @@ export default function MapView({
           center,
           zoom,
           styles: DARK_MAP_STYLE,
+          // Shown under tiles while they load — Google's default is a pale
+          // beige that flashes before the dark tiles arrive.
+          backgroundColor: MAP_BACKGROUND,
           disableDefaultUI: true,
           clickableIcons: false,
           // One-finger pan on a full-bleed mobile map.
@@ -101,25 +111,39 @@ export default function MapView({
   }, [mapReady, venues, filter, userLocation]);
 
   useEffect(() => {
+    if (mapReady) layerRef.current?.setTopInset(labelTopInset);
+  }, [mapReady, labelTopInset]);
+
+  useEffect(() => {
     if (!mapReady || !mapRef.current || !focusCoords) return;
     mapRef.current.panTo(focusCoords);
     if ((mapRef.current.getZoom() ?? 0) < 15) mapRef.current.setZoom(15);
   }, [mapReady, focusCoords]);
 
-  return <div ref={containerRef} className="absolute inset-0" />;
+  return <div ref={containerRef} className="absolute inset-0" style={{ background: MAP_BACKGROUND }} />;
 }
 
 // ─── Pin layer ──────────────────────────────────────────────────────────
 
 interface PinLayerApi {
   update: (pins: VenuePin[], filter: MapFilter, user: Coords | null) => void;
+  setTopInset: (px: number) => void;
   destroy: () => void;
 }
 
 const HIT_SIZE = 44; // px — tap target per pin, per CLAUDE.md
 const LABEL_HEIGHT = 24;
 const LABEL_GAP = 4;
+const LABEL_MAX_WIDTH = 200;
+const LABEL_PAD_X = 10; // matches the pill's horizontal padding
+const LABEL_SPACING = 4; // min px between two labels
+const DOT_CLEARANCE = 3; // min px between a label and another spot's dot
+const EDGE = 6; // min px between a label and the map edge
 const NEUTRAL_RING = "#8A8A9A";
+
+type Rect = { x1: number; y1: number; x2: number; y2: number };
+const hits = (a: Rect, b: Rect, pad: number) =>
+  a.x1 < b.x2 + pad && a.x2 + pad > b.x1 && a.y1 < b.y2 + pad && a.y2 + pad > b.y1;
 
 function dotSize(zoom: number): number {
   if (zoom >= 15) return 14;
@@ -129,13 +153,31 @@ function dotSize(zoom: number): number {
 }
 
 function labelText(pin: VenuePin): string {
+  const name = shortName(pin.name);
   const crowd = crowdText(pin);
-  return crowd ? `${pin.name} · ${crowd}` : pin.name;
+  return crowd ? `${name} · ${crowd}` : name;
 }
 
-/** Rough pill width for collision checks (12px semibold ≈ 6.6px/char). */
-function estimateLabelWidth(text: string): number {
-  return Math.min(220, Math.round(text.length * 6.6) + 20);
+/** Pill width as rendered: measured text (in the label's real font) + padding, capped. */
+function makeLabelMeasurer() {
+  const cache = new Map<string, number>();
+  let ctx: CanvasRenderingContext2D | null = null;
+  return (text: string, labelEl: HTMLElement): number => {
+    const hit = cache.get(text);
+    if (hit != null) return hit;
+    if (!ctx) {
+      ctx = document.createElement("canvas").getContext("2d");
+      if (ctx) {
+        const cs = getComputedStyle(labelEl);
+        ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      }
+    }
+    // +2 for the 1px border on each side; 7px/char fallback if canvas is unavailable.
+    const textW = ctx ? ctx.measureText(text).width : text.length * 7;
+    const w = Math.min(LABEL_MAX_WIDTH, Math.ceil(textW) + LABEL_PAD_X * 2 + 2);
+    cache.set(text, w);
+    return w;
+  };
 }
 
 interface PinEls {
@@ -151,6 +193,8 @@ function createPinLayer(g: typeof google, map: google.maps.Map, onClick: (pin: V
   const pinById = new Map<string, VenuePin>();
   let filter: MapFilter = "all";
   let user: Coords | null = null;
+  let topInset = 0;
+  const measureLabel = makeLabelMeasurer();
   const els = new Map<string, PinEls>();
   const container = document.createElement("div");
   container.style.position = "absolute";
@@ -167,7 +211,7 @@ function createPinLayer(g: typeof google, map: google.maps.Map, onClick: (pin: V
     root.style.cssText = "position:absolute;width:0;height:0;";
 
     const label = document.createElement("span");
-    label.style.cssText = `position:absolute;left:0;transform:translateX(-50%);height:${LABEL_HEIGHT}px;line-height:${LABEL_HEIGHT}px;padding:0 10px;border-radius:9999px;background:rgba(20,20,29,0.92);border:1px solid #262633;color:#fff;font-size:12px;font-weight:600;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,0.5);`;
+    label.style.cssText = `position:absolute;left:0;transform:translateX(-50%);height:${LABEL_HEIGHT}px;line-height:${LABEL_HEIGHT}px;padding:0 10px;border-radius:9999px;background:rgba(20,20,29,0.92);border:1px solid #262633;color:#fff;font-size:12px;font-weight:600;white-space:nowrap;max-width:${LABEL_MAX_WIDTH}px;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,0.5);`;
 
     const button = document.createElement("button");
     button.type = "button";
@@ -210,16 +254,23 @@ function createPinLayer(g: typeof google, map: google.maps.Map, onClick: (pin: V
       const minY = (ne?.y ?? 0) - margin;
       const maxY = (sw?.y ?? 0) + margin;
 
-      // Labels in priority order: matching + reported (freshest) first,
-      // then matching unreported; dimmed pins never get one.
-      const placed: { x1: number; y1: number; x2: number; y2: number }[] = [];
-      const ordered = [...pins].sort((a, b) => priority(a) - priority(b));
+      // Label checks run in container pixels (what's actually on screen).
+      const mapDiv = map.getDiv();
+      const viewW = mapDiv.clientWidth;
+      const viewH = mapDiv.clientHeight;
+      const midX = viewW / 2;
+      const midY = topInset + (viewH - topInset) / 2;
 
-      for (const pin of ordered) {
+      // Pass 1: position every pin and collect the dots labels must avoid.
+      const onScreen: { pin: VenuePin; pinEls: PinEls; screen: google.maps.Point; matches: boolean; level: ReturnType<typeof liveLevel> }[] = [];
+      const dots: { id: string; rect: Rect }[] = [];
+      for (const pin of pins) {
         const pinEls = els.get(pin.id);
         if (!pinEls) continue;
-        const pt = projection.fromLatLngToDivPixel(new g.maps.LatLng(pin.lat, pin.lng));
-        if (!pt || pt.x < minX || pt.x > maxX || pt.y < minY || pt.y > maxY) {
+        const latLng = new g.maps.LatLng(pin.lat, pin.lng);
+        const pt = projection.fromLatLngToDivPixel(latLng);
+        const screen = projection.fromLatLngToContainerPixel(latLng);
+        if (!pt || !screen || pt.x < minX || pt.x > maxX || pt.y < minY || pt.y > maxY) {
           pinEls.root.style.display = "none";
           continue;
         }
@@ -235,22 +286,43 @@ function createPinLayer(g: typeof google, map: google.maps.Map, onClick: (pin: V
         pinEls.dot.style.height = `${size}px`;
         pinEls.dot.style.background = level ? crowdLevelPinColor(level) : "#4A4A58";
         pinEls.dot.style.borderColor = level ? "#09090F" : NEUTRAL_RING;
+        pinEls.label.style.display = "none";
 
-        const wantsLabel = matches && (zoom >= 15 || (zoom >= 14 && !!level));
-        let showLabel = false;
-        if (wantsLabel) {
-          const text = labelText(pin);
-          const w = estimateLabelWidth(text);
-          const top = pt.y - size / 2 - LABEL_GAP - LABEL_HEIGHT;
-          const rect = { x1: pt.x - w / 2, y1: top, x2: pt.x + w / 2, y2: top + LABEL_HEIGHT };
-          if (!placed.some((r) => rect.x1 < r.x2 && rect.x2 > r.x1 && rect.y1 < r.y2 && rect.y2 > r.y1)) {
-            placed.push(rect);
-            showLabel = true;
-            if (pinEls.label.textContent !== text) pinEls.label.textContent = text;
-            pinEls.label.style.bottom = `${size / 2 + LABEL_GAP}px`;
-          }
+        onScreen.push({ pin, pinEls, screen, matches, level });
+        if (matches) {
+          const r = size / 2;
+          dots.push({ id: pin.id, rect: { x1: screen.x - r, y1: screen.y - r, x2: screen.x + r, y2: screen.y + r } });
         }
-        pinEls.label.style.display = showLabel ? "block" : "none";
+      }
+
+      // Pass 2: labels in priority order — reported (freshest first), then
+      // the spots nearest the middle of the map. Dimmed pins never get one.
+      const rank = (p: (typeof onScreen)[number]) =>
+        p.level ? (p.pin.minutesAgo ?? 0) : 1e5 + Math.hypot(p.screen.x - midX, p.screen.y - midY);
+      const candidates = onScreen
+        .filter((p) => p.matches && (zoom >= 15 || (zoom >= 14 && !!p.level)))
+        .sort((a, b) => rank(a) - rank(b));
+
+      const placed: Rect[] = [];
+      for (const { pin, pinEls, screen } of candidates) {
+        // The pin itself has to be in the open part of the map.
+        if (screen.x < 0 || screen.x > viewW || screen.y < topInset || screen.y > viewH) continue;
+        const text = labelText(pin);
+        const w = measureLabel(text, pinEls.label);
+        // Slide sideways to stay on screen, but keep the pill over its pin.
+        const cx = Math.min(Math.max(screen.x, EDGE + w / 2), viewW - EDGE - w / 2);
+        if (Math.abs(cx - screen.x) > w / 2 - LABEL_HEIGHT / 2) continue;
+        const y2 = screen.y - size / 2 - LABEL_GAP;
+        const rect: Rect = { x1: cx - w / 2, y1: y2 - LABEL_HEIGHT, x2: cx + w / 2, y2 };
+        if (rect.y1 < topInset + EDGE) continue;
+        if (placed.some((r) => hits(rect, r, LABEL_SPACING))) continue;
+        if (dots.some((d) => d.id !== pin.id && hits(rect, d.rect, DOT_CLEARANCE))) continue;
+
+        placed.push(rect);
+        if (pinEls.label.textContent !== text) pinEls.label.textContent = text;
+        pinEls.label.style.left = `${cx - screen.x}px`;
+        pinEls.label.style.bottom = `${size / 2 + LABEL_GAP}px`;
+        pinEls.label.style.display = "block";
       }
 
       if (user) {
@@ -264,13 +336,6 @@ function createPinLayer(g: typeof google, map: google.maps.Map, onClick: (pin: V
         userDot.style.display = "none";
       }
     }
-  }
-
-  function priority(pin: VenuePin): number {
-    const matches = pinMatchesFilter(pin, filter);
-    if (!matches) return 1e6;
-    if (liveLevel(pin)) return pin.minutesAgo ?? 0; // freshest report first
-    return 1e5;
   }
 
   const layer = new PinLayer();
@@ -305,6 +370,11 @@ function createPinLayer(g: typeof google, map: google.maps.Map, onClick: (pin: V
         }
       });
       pins = nextPins;
+      layer.draw();
+    },
+    setTopInset(px) {
+      if (px === topInset) return;
+      topInset = px;
       layer.draw();
     },
     destroy() {

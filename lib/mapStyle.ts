@@ -1,6 +1,9 @@
 // Dark "night mode" styling for the Google Maps JS SDK, tuned to sit close
 // to the app's near-black background (#09090F) rather than the bright
 // default road map. Standard Maps JS `styles` array — no extra API surface.
+/** Base geometry color — also the map's background while tiles load. */
+export const MAP_BACKGROUND = "#0e0e14";
+
 export const DARK_MAP_STYLE: google.maps.MapTypeStyle[] = [
   { elementType: "geometry", stylers: [{ color: "#0e0e14" }] },
   { elementType: "labels.icon", stylers: [{ visibility: "off" }] },

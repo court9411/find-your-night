@@ -66,6 +66,22 @@ export default function MapExplorer() {
   const [toast, setToast] = useState<string | null>(null);
   const [promptRefresh, setPromptRefresh] = useState(0);
   const userMovedMap = useRef(false);
+  // Map labels stay below the floating search + chips (and any card under them).
+  const topOverlayRef = useRef<HTMLDivElement>(null);
+  const [labelTopInset, setLabelTopInset] = useState(0);
+  useEffect(() => {
+    const el = topOverlayRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      // The bottom padding is just the fade-out gradient — labels may sit under it.
+      const fade = parseFloat(getComputedStyle(el).paddingBottom) || 0;
+      setLabelTopInset(Math.round(el.getBoundingClientRect().height - fade));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const location = useLocation();
 
   const [pinsState, setPinsState] = useState<"loading" | "ok" | "error">("loading");
@@ -177,6 +193,7 @@ export default function MapExplorer() {
           focusCoords={focusCoords}
           userLocation={userLocation}
           filter={filter}
+          labelTopInset={labelTopInset}
           onPinClick={openVenue}
           onIdle={setListCenter}
           onUserMove={() => {
@@ -187,7 +204,7 @@ export default function MapExplorer() {
       </div>
 
       {/* Top overlay: search pill + filter chips */}
-      <div className="absolute top-0 left-0 right-0 z-30 pointer-events-none bg-gradient-to-b from-background/90 via-background/50 to-transparent pb-6 pt-[max(12px,env(safe-area-inset-top))]">
+      <div ref={topOverlayRef} className="absolute top-0 left-0 right-0 z-30 pointer-events-none bg-gradient-to-b from-background/90 via-background/50 to-transparent pb-6 pt-[max(12px,env(safe-area-inset-top))]">
         <div className="px-gutter pointer-events-auto">
           <button
             type="button"

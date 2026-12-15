@@ -2,6 +2,7 @@
 
 import { ImgHTMLAttributes, useState } from "react";
 import { FALLBACK_STYLES, FallbackCategory, FallbackHints, fallbackCategory } from "@/lib/fallbackImages";
+import { shortName } from "@/lib/shortName";
 
 type TileSize = "thumb" | "card" | "hero";
 
@@ -30,6 +31,9 @@ const NAME_CLASS: Record<TileSize, string> = {
   card: "text-card-title line-clamp-2",
   hero: "text-section line-clamp-2",
 };
+// Roughly what fits in the clamped lines at each size — longer names get
+// their subtitle/city/aside dropped first so the clamp rarely has to cut.
+const NAME_MAX: Record<TileSize, number> = { thumb: 24, card: 36, hero: 48 };
 
 /**
  * Every venue/event image goes through this. No image, or an image that
@@ -71,7 +75,7 @@ export default function FallbackImage({
       style={{ background: style.background }}
     >
       <span className={`${NAME_PAD[size]} min-w-0`}>
-        <span className={`${NAME_CLASS[size]} text-white/90 break-words`}>{name}</span>
+        <span className={`${NAME_CLASS[size]} text-white/90 break-words`}>{shortName(name, NAME_MAX[size])}</span>
       </span>
     </div>
   );

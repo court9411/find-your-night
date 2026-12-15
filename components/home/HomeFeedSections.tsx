@@ -5,7 +5,7 @@ import { PromoterEvent } from "@/lib/promoterEvent";
 import { Venue } from "@/lib/types";
 import { Coords } from "@/lib/geo";
 import { getCincyDayAndMinutes } from "@/lib/cincyDate";
-import { TODAY_RAILS } from "@/lib/homeRails";
+import { HomeWindow } from "@/lib/happening";
 import { eventToRow, eatDrinkVenueToRow, venueToRow } from "@/lib/feedRows";
 import { VENUE_DETAIL_BACK_KEY } from "@/lib/storageKeys";
 import { track } from "@/lib/analytics";
@@ -30,6 +30,9 @@ interface Props {
   coords: Coords;
   /** Only set when the location is a real fix; gates distance display and distance sorting. */
   preciseCoords: Coords | null;
+  /** Hero time chip. On Weekend the right-now sections (Eat & drink — open
+   *  now; Daytime Picks — today) hide: they'd read as weekend picks. */
+  homeWindow?: HomeWindow;
 }
 
 /** POST JSON, returning `pick(data)` or [] on any failure. null while loading. */
@@ -87,10 +90,13 @@ function rememberBackUrl() {
  * → Always a good time → (before 5 PM) Daytime Picks → Big Shows. Each
  * section fetches on its own and hides itself when it has fewer than 2
  * rows. "See more" only appears when the fuller list has more than we show.
+ * On the Weekend chip, the right-now sections (Eat & drink, Daytime Picks)
+ * hide; Lineup and Big Shows stay — every row carries its own date.
  */
-export default function HomeFeedSections({ userId, coords, preciseCoords }: Props) {
+export default function HomeFeedSections({ userId, coords, preciseCoords, homeWindow = "tonight" }: Props) {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [daytime] = useState(isDaytime);
+  const rightNow = homeWindow !== "weekend";
 
   const lineup = usePostList<PromoterEvent>("/api/events/lineup", { limit: 20 }, pickEvents);
   const bigShows = usePostList<PromoterEvent>("/api/events/big-shows", { limit: 15 }, pickEvents);
@@ -104,10 +110,9 @@ export default function HomeFeedSections({ userId, coords, preciseCoords }: Prop
     { railType: "casual_fun", categories: ["entertainment"], userId, lat: coords.lat, lng: coords.lng, limit: GOOD_TIME_ROWS + 5 },
     pickVenues
   );
-  const daytimeRail = TODAY_RAILS[0];
   const daytimePicks = usePostList<Venue>(
-    daytime ? "/api/rank/rail" : null,
-    { railType: daytimeRail.railType, categories: daytimeRail.categories, userId, lat: coords.lat, lng: coords.lng, limit: 12 },
+    daytime ? "/api/home/daytime" : null,
+    { lat: coords.lat, lng: coords.lng, limit: 12 },
     pickVenues
   );
 
@@ -134,12 +139,8 @@ export default function HomeFeedSections({ userId, coords, preciseCoords }: Prop
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [goodTime, preciseCoords, hidden]
   );
-  // Daytime Picks: real photos only until Task 5's designed fallback exists.
   const daytimeRows = useMemo(
-    () =>
-      daytimePicks
-        ? visible(daytimePicks.filter((v) => !!v.imageUrl).map((v) => venueToRow(v, preciseCoords)).filter(isRow))
-        : null,
+    () => (daytimePicks ? visible(daytimePicks.map((v) => venueToRow(v, preciseCoords)).filter(isRow)) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [daytimePicks, preciseCoords, hidden]
   );
@@ -163,9 +164,9 @@ export default function HomeFeedSections({ userId, coords, preciseCoords }: Prop
   // backfill from their own lists.
   const [eatDrinkShown, goodTimeShown, daytimeShown] = claimAcrossSections(
     [
-      { rows: eatDrinkRows, show: EAT_DRINK_ROWS },
+      { rows: rightNow ? eatDrinkRows : [], show: EAT_DRINK_ROWS },
       { rows: goodTimeRows, show: GOOD_TIME_ROWS },
-      { rows: daytime ? daytimeRows : [], show: DAYTIME_ROWS },
+      { rows: daytime && rightNow ? daytimeRows : [], show: DAYTIME_ROWS },
     ],
     (r) => r.id,
     MIN_ROWS
@@ -182,13 +183,15 @@ export default function HomeFeedSections({ userId, coords, preciseCoords }: Prop
         onRowHide={hide}
       />
 
-      <RowSection
-        title="Eat & drink first"
-        rows={eatDrinkShown}
-        userId={userId}
-        onRowClick={rememberBackUrl}
-        onRowHide={hide}
-      />
+      {rightNow && (
+        <RowSection
+          title="Eat & drink first"
+          rows={eatDrinkShown}
+          userId={userId}
+          onRowClick={rememberBackUrl}
+          onRowHide={hide}
+        />
+      )}
 
       <RowSection
         title="Always a good time"
@@ -199,12 +202,11 @@ export default function HomeFeedSections({ userId, coords, preciseCoords }: Prop
         onRowHide={hide}
       />
 
-      {daytime && (
+      {daytime && rightNow && (
         <RowSection
           title="Daytime Picks"
           rows={daytimeShown}
           userId={userId}
-          seeMoreHref={daytimeRows && daytimeRows.length > DAYTIME_ROWS ? `/rail/${daytimeRail.id}` : undefined}
           onRowClick={rememberBackUrl}
           onRowHide={hide}
         />

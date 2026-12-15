@@ -374,7 +374,8 @@ function TonightContent() {
       />
 
       <div className="flex flex-col gap-6">
-        {liveItems.length >= MIN_SECTION_ITEMS && (
+        {/* Live right now is about this minute — not a weekend pick. */}
+        {homeWindow !== "weekend" && liveItems.length >= MIN_SECTION_ITEMS && (
           <HappeningSection
             title="Live right now"
             items={liveItems}
@@ -474,7 +475,7 @@ function TonightContent() {
           like everything else so nothing queries the fallback mid-resolve. */}
       <div className="pt-7">
         {locationReady && (
-          <HomeFeedSections userId={userId} coords={userCoords} preciseCoords={distanceCoords} />
+          <HomeFeedSections userId={userId} coords={userCoords} preciseCoords={distanceCoords} homeWindow={homeWindow} />
         )}
       </div>
 
