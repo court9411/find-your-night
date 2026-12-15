@@ -17,6 +17,11 @@ export interface PromoterEvent {
   recurrence_frequency?: import("./recurrence").RecurrenceFrequency | null
   recurrence_days?: string[] | null
   recurrence_end_date?: string | null
+  /** Event's own coordinates (submissions with an address but no matched venue). */
+  lat?: number | null
+  lng?: number | null
+  /** Matched venue's coords/neighborhood — lineup & big-shows routes join it. */
+  venue?: { lat: number | null; lng: number | null; neighborhood: string | null } | null
 }
 
 export function formatEventTime(time: string | null): string {

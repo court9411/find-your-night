@@ -82,12 +82,41 @@ export function formatStartLabel(item: HappeningItem, now: Date = new Date()): s
   if (!item.startAt) return null;
   const start = new Date(item.startAt);
   if (isHappeningNow(item, now) && start.getTime() <= now.getTime()) return "On now";
+  return formatRelativeStart(start, now);
+}
 
-  const startDay = getTonightDateString(start);
+/** "Tonight 8 PM" / "Tomorrow 6 PM" / "Sat 10 PM" / "Sat, Jan 17 7:30 PM". */
+export function formatRelativeStart(start: Date, now: Date = new Date()): string {
+  return `${relativeDayFor(getTonightDateString(start), start, now)} ${formatClock(start)}`;
+}
+
+/**
+ * Day-only label for an event whose start time is unknown:
+ * "Tonight" / "Tomorrow" / "Sat" / "Sat, Jan 17". dateStr is YYYY-MM-DD.
+ */
+export function formatRelativeDay(dateStr: string, now: Date = new Date()): string {
+  // Noon UTC on that date is the same calendar day in Eastern time.
+  return relativeDayFor(dateStr, new Date(`${dateStr}T12:00:00Z`), now);
+}
+
+function relativeDayFor(day: string, instant: Date, now: Date): string {
   const today = getTonightDateString(now);
-  const clock = formatClock(start);
-  if (startDay === today) return `Tonight ${clock}`;
-  if (startDay === addDaysToDateString(today, 1)) return `Tomorrow ${clock}`;
-  if (startDay <= addDaysToDateString(today, 6)) return `${WEEKDAY_FMT.format(start)} ${clock}`;
-  return `${MONTH_DAY_FMT.format(start)} ${clock}`;
+  if (day === today) return "Tonight";
+  if (day === addDaysToDateString(today, 1)) return "Tomorrow";
+  if (day <= addDaysToDateString(today, 6)) return WEEKDAY_FMT.format(instant);
+  return MONTH_DAY_FMT.format(instant);
+}
+
+/**
+ * Full when-label for an event row: "Tonight 10 PM–2 AM", "On now · till
+ * 2 AM", "Sat 9 PM", or day-only ("Tomorrow") when the start time is unknown.
+ */
+export function formatEventWhen(start: Date | null, end: Date | null, dateStr: string, now: Date = new Date()): string {
+  if (!start) return formatRelativeDay(dateStr, now);
+  const effectiveEnd = end ?? new Date(start.getTime() + DEFAULT_EVENT_DURATION_MINUTES * 60000);
+  if (start.getTime() <= now.getTime() && now.getTime() < effectiveEnd.getTime()) {
+    return end ? `On now · till ${formatClock(end)}` : "On now";
+  }
+  const base = formatRelativeStart(start, now);
+  return end ? `${base}–${formatClock(end)}` : base;
 }

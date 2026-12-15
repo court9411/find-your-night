@@ -7,6 +7,7 @@ import { getEventInstants, isEventOver } from "@/lib/eventTiming";
 import { getHoursStatus, isVenueOpenNow, RegularHours } from "@/lib/venueHours";
 import { mapPriceLevel, pickVenuePhoto, VenuePhotoRow } from "@/lib/venueMappers";
 import { HappeningItem, HappeningResponse, MIN_SECTION_ITEMS } from "@/lib/happening";
+import { shortCover, topTags, closesLabelFromStatus } from "@/lib/feedFormat";
 
 export const dynamic = "force-dynamic";
 
@@ -24,8 +25,6 @@ export const dynamic = "force-dynamic";
 const CINCINNATI_MARKET_ID = "25230814-dd6c-4694-b69f-feb41e118a3d";
 const TONIGHT_LIMIT = 20;
 const WEEKEND_LIMIT = 20;
-const MAX_TAGS = 2;
-const MAX_COVER_CHARS = 22;
 
 const VENUE_COLUMNS =
   "id, name, neighborhood, lat, lng, regular_hours, vibe_tags, price_level, venue_photos(photo_url, attribution_name, attribution_uri, photo_source)";
@@ -75,25 +74,9 @@ interface TonightRailRow {
   price_level: number | null;
 }
 
-/** Free-text price fields hold anything from "Free" to a drink special — only show short ones. */
-function shortCover(price: string | null | undefined): string | null {
-  const p = price?.trim();
-  if (!p || p.length > MAX_COVER_CHARS) return null;
-  return p;
-}
-
-function topTags(tags: string[] | null | undefined): string[] {
-  return (tags ?? []).filter((t) => t && t.length <= 18).slice(0, MAX_TAGS);
-}
-
-/** "Open until 2:00 AM" → "Open till 2 AM"; "Closes soon · …" → "Closes soon"; closed → null. */
+/** "Open till 2 AM" / "Closes soon" / null — see lib/feedFormat. */
 function closesLabel(hours: RegularHours | null, now: Date): string | null {
-  const status = getHoursStatus(hours, now);
-  if (!status) return null;
-  if (status.text === "Open 24 hours") return "Open 24 hours";
-  if (status.closingSoon) return "Closes soon";
-  const m = status.text.match(/^Open until (.+)$/);
-  return m ? `Open till ${m[1].replace(":00", "")}` : null;
+  return closesLabelFromStatus(getHoursStatus(hours, now));
 }
 
 async function fetchVenues(ids: string[]): Promise<Map<string, VenueRow>> {

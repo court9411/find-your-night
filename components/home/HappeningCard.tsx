@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { HappeningItem, formatStartLabel } from "@/lib/happening";
 import { haversineMiles, Coords } from "@/lib/geo";
+import { formatMiles } from "@/lib/feedFormat";
 import { logAction } from "@/lib/track-action";
 import { getAnonId } from "@/lib/anon";
 import { useInView } from "@/lib/useInView";
@@ -17,10 +18,6 @@ interface Props {
   userCoords: Coords | null;
   /** Live section only: overlay the crowd report. */
   showCrowd?: boolean;
-}
-
-function formatMiles(mi: number): string {
-  return mi < 0.1 ? "Nearby" : `${mi < 10 ? mi.toFixed(1) : Math.round(mi)} mi`;
 }
 
 /**

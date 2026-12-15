@@ -8,6 +8,8 @@ export interface Venue {
   description: string;
   whyTonight: string;
   price: Price;
+  /** Raw Google price_level (null = unknown). `price` defaults unknown to "$$"; use this when the UI must not guess. Only some routes set it. */
+  priceLevel?: number | null;
   tags: string[];
   featured?: boolean;
   lat?: number | null;

@@ -155,6 +155,7 @@ export async function POST(request: Request) {
       description: "",
       whyTonight: row.why_tonight ?? "",
       price: mapPriceLevel(row.price_level),
+      priceLevel: row.price_level,
       tags: row.vibe_tags ?? [],
       blackOwned: row.black_owned ?? null,
       address: row.address,
