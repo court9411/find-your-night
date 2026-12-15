@@ -9,6 +9,9 @@ import { TODAY_RAILS } from "@/lib/homeRails";
 import { eventToRow, eatDrinkVenueToRow, venueToRow } from "@/lib/feedRows";
 import { VENUE_DETAIL_BACK_KEY } from "@/lib/storageKeys";
 import { track } from "@/lib/analytics";
+import { getEventInstants } from "@/lib/eventTiming";
+import { claimAcrossSections, uniqueSoonestById } from "@/lib/feedDedupe";
+import { MIN_ROWS } from "@/components/feed/RowSection";
 import RowSection from "@/components/feed/RowSection";
 import { FeedRowData } from "@/components/feed/FeedRow";
 
@@ -59,6 +62,11 @@ function usePostList<T>(url: string | null, body: Record<string, unknown>, pick:
 const pickEvents = (d: unknown) => ((d as { events?: PromoterEvent[] }).events ?? []);
 const pickVenues = (d: unknown) => ((d as { venues?: Venue[] }).venues ?? []);
 
+/** Each event once per rail — its soonest occurrence (see lib/feedDedupe). */
+function uniqueEvents(events: PromoterEvent[]): PromoterEvent[] {
+  return uniqueSoonestById(events, (e) => e.id, (e) => getEventInstants(e).start?.getTime() ?? Date.parse(`${e.date}T12:00:00Z`));
+}
+
 function isDaytime(): boolean {
   return getCincyDayAndMinutes().minutes < DAYTIME_CUTOFF_HOUR * 60;
 }
@@ -102,12 +110,12 @@ export default function HomeFeedSections({ userId, coords, preciseCoords }: Prop
   const hide = (row: FeedRowData) => setHidden((prev) => new Set(prev).add(`${row.kind}-${row.id}`));
 
   const lineupRows = useMemo(
-    () => (lineup ? visible(lineup.map((e) => eventToRow(e, preciseCoords))) : null),
+    () => (lineup ? visible(uniqueEvents(lineup).map((e) => eventToRow(e, preciseCoords))) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [lineup, preciseCoords, hidden]
   );
   const bigShowRows = useMemo(
-    () => (bigShows ? visible(bigShows.map((e) => eventToRow(e, preciseCoords))) : null),
+    () => (bigShows ? visible(uniqueEvents(bigShows).map((e) => eventToRow(e, preciseCoords))) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [bigShows, preciseCoords, hidden]
   );
@@ -145,8 +153,18 @@ export default function HomeFeedSections({ userId, coords, preciseCoords }: Prop
 
   const lineupShown = lineupRows?.slice(0, LINEUP_ROWS) ?? null;
   const bigShowsShown = bigShowRows?.slice(0, BIG_SHOWS_ROWS) ?? null;
-  const goodTimeShown = goodTimeRows?.slice(0, GOOD_TIME_ROWS) ?? null;
-  const daytimeShown = daytimeRows?.slice(0, DAYTIME_ROWS) ?? null;
+  // A venue shows in only one venue section — the first one rendered
+  // (Eat & drink → Always a good time → Daytime Picks); later sections
+  // backfill from their own lists.
+  const [eatDrinkShown, goodTimeShown, daytimeShown] = claimAcrossSections(
+    [
+      { rows: eatDrinkRows, show: EAT_DRINK_ROWS },
+      { rows: goodTimeRows, show: GOOD_TIME_ROWS },
+      { rows: daytime ? daytimeRows : [], show: DAYTIME_ROWS },
+    ],
+    (r) => r.id,
+    MIN_ROWS
+  );
 
   return (
     <div className="flex flex-col gap-7">
@@ -161,7 +179,7 @@ export default function HomeFeedSections({ userId, coords, preciseCoords }: Prop
 
       <RowSection
         title="Eat & drink first"
-        rows={eatDrinkRows}
+        rows={eatDrinkShown}
         userId={userId}
         onRowClick={rememberBackUrl}
         onRowHide={hide}

@@ -165,17 +165,21 @@ async function loadTonight(body: RequestBody, now: Date): Promise<HappeningItem[
     }
     const e = events.get(row.id);
     if (!e) continue;
-    // The RPC already resolved which occurrence this is (recurring
-    // templates carry a stale anchor date) — take its night from the RPC's
-    // start instant. get_tonight_rail's cutoff runs to the *next* night
-    // after midnight (DB-side bug, flagged), so drop anything not tonight.
-    const night = row.start_time ? getTonightDateString(new Date(row.start_time)) : today;
+    // Resolve the night and the start time from the row's own date +
+    // start_time — the same getEffectiveDate + getEventInstants path the
+    // Lineup, Big Shows and search use — so every section shows one time.
+    // Not the RPC's start instant: it comes from get_ranked_events.event_dt,
+    // whose parse_event_datetime only reads "7:00 PM"-style times and turns
+    // Ticketmaster's "19:00:00" into midnight ("Tonight 12 AM" for a 7 PM
+    // show tomorrow). DB-side bug, flagged. Recurring templates resolve to
+    // their real next occurrence here too.
+    const night = getEffectiveDate(e, today);
+    // get_tonight_rail's cutoff runs into the next night (DB-side, flagged),
+    // so drop anything not tonight.
     if (night !== today) continue;
     // The RPC keeps events for 30 min after they end; the feed doesn't.
     if (isEventOver({ ...e, date: night }, now)) continue;
     const item = eventItem({ ...e, date: night }, e.venue_id ? venues.get(e.venue_id) : undefined, row.image_url);
-    // Prefer the RPC's own start instant when it has one.
-    if (row.start_time) item.startAt = new Date(row.start_time).toISOString();
     items.push(item);
   }
   return items;

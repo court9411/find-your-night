@@ -6,6 +6,8 @@ import { Venue } from "@/lib/types";
 import { PromoterEvent } from "@/lib/promoterEvent";
 import { Coords } from "@/lib/geo";
 import { eventToRow, venueToRow } from "@/lib/feedRows";
+import { getEventInstants } from "@/lib/eventTiming";
+import { uniqueSoonestById } from "@/lib/feedDedupe";
 import { VENUE_DETAIL_BACK_KEY } from "@/lib/storageKeys";
 import SectionHeader from "@/components/ui/SectionHeader";
 import FeedRow, { FeedRowData } from "@/components/feed/FeedRow";
@@ -107,14 +109,24 @@ export default function PicksSearch({ userId, onActiveChange, autoFocus = false,
     () => (results?.venues ?? []).map((v) => venueToRow(v, userCoords)).filter((r): r is FeedRowData => r !== null),
     [results, userCoords]
   );
-  const eventRows = useMemo(() => (results?.events ?? []).map((e) => eventToRow(e, userCoords)), [results, userCoords]);
+  // Each event once — its soonest occurrence (see lib/feedDedupe).
+  const events = useMemo(
+    () =>
+      uniqueSoonestById(
+        results?.events ?? [],
+        (e) => e.id,
+        (e) => getEventInstants(e).start?.getTime() ?? Date.parse(`${e.date}T12:00:00Z`)
+      ),
+    [results]
+  );
+  const eventRows = useMemo(() => events.map((e) => eventToRow(e, userCoords)), [events, userCoords]);
 
   function handleEventClick(index: number) {
     try {
       // Event pages read this to swipe through the rest of the results.
       sessionStorage.setItem(SEARCH_QUEUE_KEY, JSON.stringify({ ids: eventRows.map((r) => r.id), index }));
     } catch {}
-    if (results?.events[index]?.venue_id) rememberBackUrl();
+    if (events[index]?.venue_id) rememberBackUrl();
   }
 
   const hasResults = !!results && (results.venues.length > 0 || results.events.length > 0);

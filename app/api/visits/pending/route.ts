@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { isEventOver } from "@/lib/eventTiming";
+import { isWithinFollowUpWindow } from "@/lib/eventTiming";
 import { PendingVisit } from "@/lib/visitSurvey";
 
 interface SavedEventJoinRow {
@@ -11,7 +11,9 @@ interface SavedEventJoinRow {
 
 /**
  * Returns the single most relevant "Did you go?" prompt for the current
- * user: the most recently passed saved event with no venue_visits row yet.
+ * user: the most recently passed saved event with no venue_visits row yet,
+ * and only within 48h of the event ending (isWithinFollowUpWindow) — a
+ * months-old "Did you make it out Jul 31?" is noise, not a follow-up.
  * Venue-only saves (no event, no date) never trigger this — only date-bound
  * saved events do.
  */
@@ -35,12 +37,12 @@ export async function GET() {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  // "Passed" is the single shared isEventOver check — real end_time when the
-  // promoter set one, otherwise the same 4am-rollover heuristic used
-  // everywhere else, so this can't silently disagree with the Lineup rail.
+  // "Passed" is the shared isEventOver check (inside isWithinFollowUpWindow) —
+  // real end_time when the promoter set one, otherwise the same 4am-rollover
+  // heuristic used everywhere else, so this can't disagree with the feed.
   const passed = ((saved ?? []) as unknown as SavedEventJoinRow[])
     .map((row) => row.pending_events)
-    .filter((ev): ev is PendingVisit => !!ev && isEventOver(ev, now))
+    .filter((ev): ev is PendingVisit => !!ev && isWithinFollowUpWindow(ev, now))
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 
   if (passed.length === 0) return NextResponse.json({ visit: null });

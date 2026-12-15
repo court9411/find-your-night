@@ -78,23 +78,53 @@ export function parseTimeToHourMinute(time: string): { hour: number; minute: num
  *   an "Until Close" event (end_time left null) means.
  */
 export function isEventOver(event: EventTimingInput, now: Date = new Date()): boolean {
-  if (event.end_time) {
-    const parsed = parseTimeToHourMinute(event.end_time);
-    if (parsed) {
-      let endInstant = easternWallClockToInstant(event.date, parsed.hour, parsed.minute);
-      // An end at/before the start runs past midnight (10 PM–2 AM ends the
-      // next morning). Without this, such events counted as over before
-      // they even began. No parseable start: an end before 4am is still
-      // treated as the next morning.
-      const startParts = event.start_time ? parseTimeToHourMinute(event.start_time) : null;
-      const endsNextDay = startParts
-        ? parsed.hour * 60 + parsed.minute <= startParts.hour * 60 + startParts.minute
-        : parsed.hour < 4;
-      if (endsNextDay) endInstant = new Date(endInstant.getTime() + 24 * 60 * 60 * 1000);
-      return now.getTime() > endInstant.getTime();
-    }
-  }
+  const explicitEnd = explicitEndInstant(event);
+  if (explicitEnd) return now.getTime() > explicitEnd.getTime();
   return event.date < getTonightDateString(now);
+}
+
+/**
+ * The instant a parseable end_time falls at, or null. An end at/before the
+ * start runs past midnight (10 PM–2 AM ends the next morning). Without
+ * that, such events counted as over before they even began. No parseable
+ * start: an end before 4am is still treated as the next morning.
+ */
+function explicitEndInstant(event: EventTimingInput): Date | null {
+  if (!event.end_time) return null;
+  const parsed = parseTimeToHourMinute(event.end_time);
+  if (!parsed) return null;
+  const endInstant = easternWallClockToInstant(event.date, parsed.hour, parsed.minute);
+  const startParts = event.start_time ? parseTimeToHourMinute(event.start_time) : null;
+  const endsNextDay = startParts
+    ? parsed.hour * 60 + parsed.minute <= startParts.hour * 60 + startParts.minute
+    : parsed.hour < 4;
+  return endsNextDay ? new Date(endInstant.getTime() + 24 * 60 * 60 * 1000) : endInstant;
+}
+
+/**
+ * When the event is over, by the same rules as isEventOver: the real end
+ * when end_time parses, otherwise 4am Cincinnati time the next morning.
+ */
+export function getEventEndInstant(event: EventTimingInput): Date {
+  const explicitEnd = explicitEndInstant(event);
+  if (explicitEnd) return explicitEnd;
+  const [y, m, d] = event.date.split("-").map(Number);
+  const nextDay = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+  return easternWallClockToInstant(nextDay, 4, 0);
+}
+
+/** "Did you make it out?" / "How was it?" only ask this long after an event ends. */
+export const FOLLOW_UP_WINDOW_HOURS = 48;
+
+/**
+ * True when the event has ended and it's been at most FOLLOW_UP_WINDOW_HOURS
+ * since. Before the end it's not a follow-up yet; after the window, the
+ * prompt is stale ("Did you make it out Jul 31?" in December).
+ */
+export function isWithinFollowUpWindow(event: EventTimingInput, now: Date = new Date()): boolean {
+  if (!isEventOver(event, now)) return false;
+  const sinceEndMs = now.getTime() - getEventEndInstant(event).getTime();
+  return sinceEndMs <= FOLLOW_UP_WINDOW_HOURS * 60 * 60 * 1000;
 }
 
 /**

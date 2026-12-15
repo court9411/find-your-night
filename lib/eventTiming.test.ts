@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isEventOver } from "./eventTiming";
+import { getEventEndInstant, isEventOver, isWithinFollowUpWindow } from "./eventTiming";
 
 // Friday, July 10, 2026 is EDT (UTC-4). Thursday July 9 precedes it.
 const EDT_OFFSET_HOURS = 4;
@@ -57,5 +57,47 @@ describe("isEventOver — explicit end_time (real timestamp comparison)", () => 
   it("falls back to the rollover heuristic when end_time is unparseable", () => {
     const over = isEventOver({ date: "2026-07-09", end_time: "garbage" }, nyTime("2026-07-10", 3, 59));
     expect(over).toBe(false);
+  });
+});
+
+describe("getEventEndInstant", () => {
+  it("uses the real end time when set", () => {
+    expect(getEventEndInstant({ date: "2026-07-09", start_time: "8:00 PM", end_time: "11:00 PM" })).toEqual(nyTime("2026-07-09", 23));
+  });
+
+  it("rolls an end before the start into the next morning", () => {
+    expect(getEventEndInstant({ date: "2026-07-09", start_time: "10:00 PM", end_time: "2:00 AM" })).toEqual(nyTime("2026-07-10", 2));
+  });
+
+  it("falls back to 4am the next morning with no end time", () => {
+    expect(getEventEndInstant({ date: "2026-07-09", end_time: null })).toEqual(nyTime("2026-07-10", 4));
+  });
+
+  it("handles a month boundary", () => {
+    expect(getEventEndInstant({ date: "2026-07-31", end_time: null })).toEqual(nyTime("2026-08-01", 4));
+  });
+});
+
+describe("isWithinFollowUpWindow — 48h after the event ends", () => {
+  const ev = { date: "2026-07-09", start_time: "10:00 PM", end_time: "2:00 AM" }; // ends Jul 10 2am
+
+  it("is false before the event has ended", () => {
+    expect(isWithinFollowUpWindow(ev, nyTime("2026-07-10", 1, 0))).toBe(false);
+  });
+
+  it("is true the morning after", () => {
+    expect(isWithinFollowUpWindow(ev, nyTime("2026-07-10", 10, 0))).toBe(true);
+  });
+
+  it("is true at exactly 48 hours after the end", () => {
+    expect(isWithinFollowUpWindow(ev, nyTime("2026-07-12", 2, 0))).toBe(true);
+  });
+
+  it("is false just past 48 hours", () => {
+    expect(isWithinFollowUpWindow(ev, nyTime("2026-07-12", 2, 1))).toBe(false);
+  });
+
+  it("is false months later (the stale 'Jul 31 in December' prompt)", () => {
+    expect(isWithinFollowUpWindow({ date: "2026-07-31", end_time: null }, new Date("2026-12-15T15:00:00Z"))).toBe(false);
   });
 });

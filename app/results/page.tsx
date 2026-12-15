@@ -27,6 +27,12 @@ import NearbyCheckInCard from "@/components/checkin/NearbyCheckInCard";
 import CheckInSheet from "@/components/checkin/CheckInSheet";
 import Toast from "@/components/ui/Toast";
 import { CheckinPosted } from "@/lib/checkinPrompt";
+import { uniqueSoonestById } from "@/lib/feedDedupe";
+
+/** Each item once per rail — its soonest occurrence (see lib/feedDedupe). */
+function uniqueItems(items: HappeningItem[]): HappeningItem[] {
+  return uniqueSoonestById(items, (i) => `${i.kind}-${i.id}`, (i) => (i.startAt ? Date.parse(i.startAt) : null));
+}
 
 const HOME_WINDOWS: { value: HomeWindow; label: string }[] = [
   { value: "now", label: "Now" },
@@ -275,7 +281,7 @@ function TonightContent() {
     };
   }, [homeWindow, weekendItems]);
 
-  const windowItems: HappeningItem[] | null =
+  const rawWindowItems: HappeningItem[] | null =
     homeWindow === "weekend"
       ? weekendItems
       : happening === null
@@ -283,6 +289,8 @@ function TonightContent() {
         : homeWindow === "now"
           ? happening.items.filter((i) => isHappeningNow(i))
           : happening.items;
+  const windowItems = useMemo(() => (rawWindowItems ? uniqueItems(rawWindowItems) : null), [rawWindowItems]);
+  const liveItems = useMemo(() => (happening ? uniqueItems(happening.live) : []), [happening]);
 
   // Distance only when the location is a real fix, never the fallback.
   const distanceCoords = useMemo(() => (isPrecise ? userCoords : null), [isPrecise, userCoords]);
@@ -298,7 +306,7 @@ function TonightContent() {
 
   const subtitle = [
     HEADER_DATE_FMT.format(new Date()),
-    happening && happening.live.length >= MIN_SECTION_ITEMS ? `${happening.live.length} spots live` : null,
+    liveItems.length >= MIN_SECTION_ITEMS ? `${liveItems.length} spots live` : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -366,10 +374,10 @@ function TonightContent() {
       />
 
       <div className="flex flex-col gap-6">
-        {happening && happening.live.length >= MIN_SECTION_ITEMS && (
+        {liveItems.length >= MIN_SECTION_ITEMS && (
           <HappeningSection
             title="Live right now"
-            items={happening.live}
+            items={liveItems}
             userId={userId}
             userCoords={distanceCoords}
             live

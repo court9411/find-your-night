@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { getEventInstants, isEventOver } from "@/lib/eventTiming";
+import { getEventInstants, isEventOver, isWithinFollowUpWindow } from "@/lib/eventTiming";
 import { getEffectiveDate, formatRecurrenceBadge, RecurrenceFrequency } from "@/lib/recurrence";
 import { addDaysToDateString, getTonightDateString } from "@/lib/cincyDate";
 import { formatEventWhen } from "@/lib/happening";
@@ -10,8 +10,6 @@ import { badgesFor } from "@/lib/scoutProgress";
 import type { GoingItem, NightHistoryItem, ProfileOverview, SavedSpot } from "@/lib/profileData";
 import type { PendingVisit, VisitRating } from "@/lib/visitSurvey";
 
-/** "How was it?" only asks about nights from the last few days — older prompts are noise. */
-const HOW_WAS_IT_DAYS = 7;
 const MAX_HOW_WAS_IT = 3;
 const MAX_HISTORY = 10;
 
@@ -78,7 +76,6 @@ export async function GET() {
 
   const now = new Date();
   const today = getTonightDateString(now);
-  const recentCutoff = addDaysToDateString(today, -HOW_WAS_IT_DAYS);
 
   // ---- visits / history
   const visits = (visitsRes.data ?? []) as unknown as {
@@ -127,7 +124,9 @@ export async function GET() {
       if (ev.status === "approved") going.push(toGoing(ev, ev.date, now));
       continue;
     }
-    if ((ev.status === "approved" || ev.status === "expired") && ev.date >= recentCutoff && !answeredEventIds.has(ev.id)) {
+    // "How was it?" only within 48h of the event ending — same window as
+    // the feed's "Did you make it out?" card (lib/eventTiming).
+    if ((ev.status === "approved" || ev.status === "expired") && isWithinFollowUpWindow(timing(ev.date), now) && !answeredEventIds.has(ev.id)) {
       howWasIt.push({
         id: ev.id,
         event_name: ev.event_name,
