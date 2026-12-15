@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claimAcrossSections, uniqueSoonestById } from "./feedDedupe";
+import { claimAcrossSections, showRunKey, uniqueSoonestById } from "./feedDedupe";
 
 type E = { id: string; name: string; start: number | null };
 const id = (e: E) => e.id;
@@ -75,5 +75,22 @@ describe("claimAcrossSections", () => {
 
   it("later sections wait while an earlier one is loading", () => {
     expect(claimAcrossSections([{ rows: null, show: 5 }, { rows: ["a", "b"], show: 4 }], s, 2)).toEqual([null, null]);
+  });
+});
+
+describe("showRunKey", () => {
+  const ev = (event_name: string, venue_id: string | null, venue_name = "Aronoff Center") => ({ event_name, venue_id, venue_name });
+
+  it("groups the nights of one run at one venue", () => {
+    expect(showRunKey(ev("Six (Touring)", "v1"))).toBe(showRunKey(ev("six  (touring) ", "v1")));
+  });
+
+  it("keeps the same title at different venues apart", () => {
+    expect(showRunKey(ev("Six (Touring)", "v1"))).not.toBe(showRunKey(ev("Six (Touring)", "v2")));
+  });
+
+  it("falls back to the venue name when there is no venue id", () => {
+    expect(showRunKey(ev("Comedy Night", null, "Go Bananas"))).toBe(showRunKey(ev("Comedy Night", null, "go bananas")));
+    expect(showRunKey(ev("Comedy Night", null, "Go Bananas"))).not.toBe(showRunKey(ev("Comedy Night", null, "Liberty Funny Bone")));
   });
 });

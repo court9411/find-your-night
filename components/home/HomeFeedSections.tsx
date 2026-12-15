@@ -10,7 +10,7 @@ import { eventToRow, eatDrinkVenueToRow, venueToRow } from "@/lib/feedRows";
 import { VENUE_DETAIL_BACK_KEY } from "@/lib/storageKeys";
 import { track } from "@/lib/analytics";
 import { getEventInstants } from "@/lib/eventTiming";
-import { claimAcrossSections, uniqueSoonestById } from "@/lib/feedDedupe";
+import { claimAcrossSections, showRunKey, uniqueSoonestById } from "@/lib/feedDedupe";
 import { MIN_ROWS } from "@/components/feed/RowSection";
 import RowSection from "@/components/feed/RowSection";
 import { FeedRowData } from "@/components/feed/FeedRow";
@@ -67,6 +67,11 @@ function uniqueEvents(events: PromoterEvent[]): PromoterEvent[] {
   return uniqueSoonestById(events, (e) => e.id, (e) => getEventInstants(e).start?.getTime() ?? Date.parse(`${e.date}T12:00:00Z`));
 }
 
+/** Big Shows: one row per show run (its soonest date), not one per night. */
+function uniqueShowRuns(events: PromoterEvent[]): PromoterEvent[] {
+  return uniqueSoonestById(uniqueEvents(events), showRunKey, (e) => getEventInstants(e).start?.getTime() ?? Date.parse(`${e.date}T12:00:00Z`));
+}
+
 function isDaytime(): boolean {
   return getCincyDayAndMinutes().minutes < DAYTIME_CUTOFF_HOUR * 60;
 }
@@ -115,7 +120,7 @@ export default function HomeFeedSections({ userId, coords, preciseCoords }: Prop
     [lineup, preciseCoords, hidden]
   );
   const bigShowRows = useMemo(
-    () => (bigShows ? visible(uniqueEvents(bigShows).map((e) => eventToRow(e, preciseCoords))) : null),
+    () => (bigShows ? visible(uniqueShowRuns(bigShows).map((e) => eventToRow(e, preciseCoords))) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [bigShows, preciseCoords, hidden]
   );

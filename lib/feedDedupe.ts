@@ -28,6 +28,17 @@ export function uniqueSoonestById<T>(items: T[], id: (item: T) => string, startM
 }
 
 /**
+ * Groups the dates of one run (same title at the same venue) under one key.
+ * Only Big Shows uses this — a 16-night touring run should take one slot
+ * there, not four. Every other rail keeps each date as its own row, and
+ * all dates stay reachable on the full Big Shows list and event pages.
+ */
+export function showRunKey(e: { event_name: string; venue_id: string | null; venue_name: string }): string {
+  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+  return `${norm(e.event_name)}@${e.venue_id ?? norm(e.venue_name)}`;
+}
+
+/**
  * Venue sections in render order → each venue appears only in the first
  * section that shows it. Pass every section's full candidate list (not the
  * sliced one) plus how many rows it shows, so a later section can backfill
