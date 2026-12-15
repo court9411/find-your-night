@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Check, ImagePlus, Link2, MapPinPlus } from "lucide-react";
 import { ExtractedEventData } from "@/lib/types";
 import { PlaceDetails } from "@/components/PlaceAutocompleteInput";
 import { CitySelection } from "@/components/CityAutocompleteInput";
@@ -40,17 +42,14 @@ const BLANK_EVENT_DATA: ExtractedEventData = {
 
 type Stage = "input" | "extracting" | "preview" | "success";
 
-interface ConfirmationData {
-  shareUrl: string;
-  eventName: string;
-}
-
 export default function SubmitPage() {
   const [stage, setStage] = useState<Stage>("input");
   const [extracted, setExtracted] = useState<ExtractedEventData | null>(null);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [confirmation, setConfirmation] = useState<ConfirmationData | null>(null);
+  const [submittedName, setSubmittedName] = useState<string | null>(null);
+  const [extractingFrom, setExtractingFrom] = useState<"image" | "url">("url");
+  const router = useRouter();
   const [editedData, setEditedData] = useState<ExtractedEventData | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
@@ -101,6 +100,7 @@ export default function SubmitPage() {
 
   async function handleExtract(url: string, imageBase64?: string, mimeType?: string) {
     setStage("extracting");
+    setExtractingFrom(imageBase64 ? "image" : "url");
     setError("");
     track("submit_started", { method: imageBase64 ? "image" : "url" });
 
@@ -142,7 +142,7 @@ export default function SubmitPage() {
     const url = input.value.trim();
 
     if (!url) {
-      setError("Please enter a URL");
+      setError("Paste a link first");
       return;
     }
 
@@ -150,8 +150,10 @@ export default function SubmitPage() {
   }
 
   async function handleImageUpload(file: File) {
-    if (!["image/jpeg", "image/png"].includes(file.type)) {
-      setError("Please upload a JPG or PNG image");
+    // Any image the browser can decode (screenshots, iPhone photos…) —
+    // compressImage re-encodes it as JPEG.
+    if (file.type && !file.type.startsWith("image/")) {
+      setError("That file isn't an image — try a photo or screenshot of the flyer");
       return;
     }
 
@@ -159,7 +161,7 @@ export default function SubmitPage() {
       const { base64, mimeType } = await compressImage(file);
       handleExtract("", base64, mimeType);
     } catch {
-      setError("Failed to process image. Please try a different file.");
+      setError("Couldn't read that image. Try a screenshot of the flyer instead.");
     }
   }
 
@@ -171,7 +173,8 @@ export default function SubmitPage() {
     }
     const requiredMissing = missing.filter((f) => f !== "datePast");
     if (requiredMissing.length > 0) {
-      setError(`Please fill in required fields: ${requiredMissing.join(", ")}`);
+      const names: Record<string, string> = { eventName: "event name", date: "date", venueName: "venue", city: "city" };
+      setError(`Add the ${requiredMissing.map((f) => names[f] ?? f).join(", ")} to submit.`);
       return;
     }
 
@@ -197,10 +200,9 @@ export default function SubmitPage() {
         throw new Error(submitData.error || "Submission failed");
       }
 
-      setConfirmation({
-        shareUrl: `${window.location.origin}/events/${submitData.id}`,
-        eventName: data.eventName || "Your Event",
-      });
+      // No share link yet: the event page only exists once it's approved
+      // (the approval email links to it).
+      setSubmittedName(data.eventName || "Your event");
 
       track("submit_completed", { event_name: data.eventName, venue_name: data.venueName });
       setStage("success");
@@ -268,32 +270,55 @@ export default function SubmitPage() {
     });
   }
 
+  const header = (title: string, onBack: () => void, right?: React.ReactNode) => (
+    <header className="sticky top-0 z-30 flex items-center gap-1 px-2 pt-[env(safe-area-inset-top)] bg-background/90 backdrop-blur">
+      <button
+        type="button"
+        onClick={onBack}
+        aria-label="Back"
+        className="w-11 h-11 flex items-center justify-center rounded-full text-foreground active:opacity-70"
+      >
+        <ArrowLeft size={20} aria-hidden />
+      </button>
+      <h1 className="flex-1 text-section">{title}</h1>
+      {right}
+    </header>
+  );
+
+  const errorBox = error && (
+    <p role="alert" className="rounded-card border border-crowd-packed/40 bg-crowd-packed/10 px-3 py-2.5 text-[14px] text-foreground">
+      {error}
+    </p>
+  );
+
+  const leave = () => (window.history.length > 1 ? router.back() : router.push("/results"));
+
   // AUTH GATE
   if (!authChecked) {
     return (
-      <main className="flex flex-col items-center justify-center min-h-screen px-6">
-        <div className="w-8 h-8 rounded-full border-2 border-accent border-t-transparent animate-spin" />
+      <main className="flex flex-col items-center justify-center min-h-screen px-gutter">
+        <span className="w-8 h-8 rounded-full border-2 border-line border-t-accent animate-spin" aria-label="Loading" />
       </main>
     );
   }
 
   if (!isAuthed) {
     return (
-      <main className="flex flex-col items-center justify-center min-h-screen px-6 py-12 gap-6 text-center">
-        <span className="text-5xl">📋</span>
-        <h1 className="font-display font-extrabold text-4xl tracking-tight">Submit Event</h1>
-        <p className="text-muted text-sm max-w-xs">
-          Sign in to submit an event — this keeps submissions tied to a real account instead of an email field.
-        </p>
-        <Link
-          href="/login"
-          className="w-full max-w-xs rounded-2xl bg-accent hover:bg-accent-hover text-black font-display font-bold text-xl tracking-wide py-3.5 text-center"
-        >
-          Sign In
-        </Link>
-        <PicksLink className="text-sm text-muted underline underline-offset-4">
-          Home
-        </PicksLink>
+      <main className="min-h-screen">
+        {header("Post an event", leave)}
+        <div className="flex flex-col items-center gap-4 px-gutter pt-16 text-center max-w-sm mx-auto">
+          <h2 className="text-title">Sign in to post</h2>
+          <p className="text-[15px] text-muted">
+            Posts are tied to a real account so the feed stays trustworthy. It takes a few seconds.
+          </p>
+          <Link
+            href="/login"
+            className="mt-2 w-full h-12 inline-flex items-center justify-center rounded-full bg-accent text-black text-[15px] font-bold active:scale-[0.98] transition-transform"
+          >
+            Sign in
+          </Link>
+          <PicksLink className="h-11 inline-flex items-center text-[14px] text-muted">Not now</PicksLink>
+        </div>
       </main>
     );
   }
@@ -301,80 +326,82 @@ export default function SubmitPage() {
   // INPUT STAGE
   if (stage === "input") {
     return (
-      <main className="flex flex-col items-center min-h-screen px-6 py-12 gap-8">
-        <div className="flex items-center justify-between w-full max-w-md">
-          <h1 className="font-display font-extrabold text-4xl tracking-tight">Submit Event</h1>
-          <PicksLink className="text-sm text-muted underline underline-offset-4">
-            Home
-          </PicksLink>
-        </div>
+      <main className="min-h-screen pb-10">
+        {header("Post an event", leave)}
+        <div className="flex flex-col gap-4 px-gutter pt-2 max-w-md mx-auto">
+          <p className="text-[15px] text-muted">
+            Drop the flyer or paste a link — we&apos;ll fill in the details. You just check them.
+          </p>
 
-        <p className="text-muted text-sm w-full max-w-md -mt-4">
-          Paste your event link or upload your flyer. We&apos;ll extract the details.
-        </p>
+          {errorBox}
 
-        {error && (
-          <div className="glass-card w-full max-w-md px-5 py-3 border border-red-500/30 bg-red-900/10">
-            <p className="text-red-300 text-sm">{error}</p>
-          </div>
-        )}
-
-        <form
-          onSubmit={handleUrlSubmit}
-          className="flex flex-col gap-3 w-full max-w-md"
-        >
-          <input
-            type="url"
-            name="urlInput"
-            placeholder="https://..."
-            className="glass-card w-full px-5 py-4 outline-none focus:border-accent/60 placeholder:text-muted"
-          />
           <button
-            type="submit"
-            className="rounded-2xl bg-accent hover:bg-accent-hover text-black font-display font-bold text-lg tracking-wide px-6 py-3 transition-transform active:scale-95"
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="flex items-center gap-4 min-h-[88px] rounded-card bg-surface border border-line px-4 py-4 text-left active:scale-[0.98] transition-transform"
           >
-            Paste Event Link
+            <span className="flex-none w-12 h-12 rounded-full bg-accent text-black flex items-center justify-center">
+              <ImagePlus size={24} aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[17px] font-bold">Upload the flyer</span>
+              <span className="block text-meta text-muted">A photo or screenshot works</span>
+            </span>
           </button>
-        </form>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) handleImageUpload(file);
+            }}
+          />
 
-        <div className="flex items-center gap-3 w-full max-w-md">
-          <div className="flex-1 h-px bg-white/10" />
-          <span className="text-muted text-xs">OR</span>
-          <div className="flex-1 h-px bg-white/10" />
+          <form onSubmit={handleUrlSubmit} className="flex flex-col gap-2 rounded-card bg-surface border border-line p-4">
+            <label htmlFor="urlInput" className="flex items-center gap-2 text-[15px] font-bold">
+              <Link2 size={18} aria-hidden />
+              Or paste a link
+            </label>
+            <p className="text-meta text-muted -mt-1">Instagram post, Eventbrite, Partiful, a venue page…</p>
+            <div className="flex gap-2">
+              <input
+                id="urlInput"
+                type="url"
+                name="urlInput"
+                inputMode="url"
+                autoCapitalize="none"
+                autoCorrect="off"
+                placeholder="https://"
+                className="flex-1 min-w-0 h-12 rounded-card bg-surface-2 border border-line px-3.5 text-base outline-none focus:border-foreground/50 placeholder:text-muted/70"
+              />
+              <button
+                type="submit"
+                className="shrink-0 h-12 px-4 rounded-full bg-surface-2 border border-line text-[15px] font-bold active:scale-95 transition-transform"
+              >
+                Get details
+              </button>
+            </div>
+          </form>
+
+          <button
+            type="button"
+            onClick={startManualEntry}
+            className="h-11 text-[14px] text-muted underline underline-offset-4 self-center"
+          >
+            No flyer or link? Type it in
+          </button>
+
+          <Link
+            href="/submit/venue"
+            className="mt-2 flex items-center gap-3 rounded-card border border-line px-4 py-3 text-[14px] text-muted active:opacity-70"
+          >
+            <MapPinPlus size={18} aria-hidden />
+            Know a spot that&apos;s missing? Add a venue instead
+          </Link>
         </div>
-
-        <button
-          onClick={() => fileInputRef.current?.click()}
-          className="rounded-2xl border-2 border-accent/50 text-accent font-display text-lg tracking-wide px-6 py-3 transition-all hover:border-accent hover:bg-accent/5 w-full max-w-md"
-        >
-          Upload Flyer Image
-        </button>
-
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/jpeg,image/png"
-          className="hidden"
-          onChange={(e) => {
-            if (e.target.files?.[0]) {
-              handleImageUpload(e.target.files[0]);
-            }
-          }}
-        />
-
-        <button
-          onClick={startManualEntry}
-          className="text-sm text-muted underline underline-offset-4 hover:text-white"
-        >
-          Don&apos;t have a link? Enter details manually
-        </button>
-
-        <Link
-          href="/submit/venue"
-          className="text-sm text-muted underline underline-offset-4 hover:text-white"
-        >
-          Know a spot that&apos;s missing? Add a venue instead
-        </Link>
       </main>
     );
   }
@@ -382,12 +409,10 @@ export default function SubmitPage() {
   // EXTRACTING STAGE
   if (stage === "extracting") {
     return (
-      <main className="flex flex-col items-center justify-center min-h-screen px-6 py-12 gap-6 text-center">
-        <div className="animate-spin text-6xl">📋</div>
-        <h1 className="font-display font-extrabold text-4xl tracking-tight">Analyzing…</h1>
-        <p className="text-muted max-w-sm">
-          Extracting event details from your link or image.
-        </p>
+      <main className="flex flex-col items-center justify-center min-h-screen gap-3 px-gutter text-center">
+        <span className="w-10 h-10 rounded-full border-2 border-line border-t-accent animate-spin" aria-hidden />
+        <h1 className="text-section">{extractingFrom === "image" ? "Reading your flyer…" : "Reading that page…"}</h1>
+        <p className="text-meta text-muted max-w-xs">Pulling out the name, date, venue and price. Usually about 10 seconds.</p>
       </main>
     );
   }
@@ -395,87 +420,82 @@ export default function SubmitPage() {
   // PREVIEW STAGE
   if (stage === "preview") {
     const missing = getMissingFields();
+    const blocking = missing.length;
 
     return (
-      <main className="flex flex-col items-center min-h-screen px-6 py-12 gap-8">
-        <div className="flex items-center justify-between w-full max-w-2xl">
-          <h1 className="font-display font-extrabold text-4xl tracking-tight">Review Event</h1>
-          <button
-            onClick={resetToStart}
-            className="text-sm text-muted underline underline-offset-4 hover:text-white"
-          >
-            Start Over
+      <main className="min-h-screen pb-32">
+        {header(
+          "Check the details",
+          resetToStart,
+          <button type="button" onClick={resetToStart} className="h-11 px-3 text-[14px] text-muted active:opacity-70">
+            Start over
           </button>
+        )}
+        <div className="flex flex-col gap-4 px-gutter pt-1 max-w-md mx-auto">
+          <p className="text-[14px] text-muted">
+            {blocking > 0
+              ? "Fill in the highlighted fields, then submit. Everything else is optional."
+              : "Looks good? Fix anything that's off, then submit."}
+          </p>
+          {errorBox}
+          <EventReviewForm
+            data={editedData}
+            missing={missing}
+            imageUrl={imageUrl}
+            onFieldChange={updateEditedData}
+            onPlaceSelected={handlePlaceSelected}
+            onCitySelected={handleCitySelected}
+            onTogglePrivateLocation={togglePrivateLocation}
+            onToggleVibeTag={toggleVibeTag}
+          />
         </div>
 
-        {error && (
-          <div className="glass-card w-full max-w-2xl px-5 py-3 border border-red-500/30 bg-red-900/10">
-            <p className="text-red-300 text-sm">{error}</p>
+        <div
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-background/95 backdrop-blur px-gutter pt-3"
+          style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom))" }}
+        >
+          <div className="max-w-md mx-auto">
+            <button
+              type="button"
+              onClick={handleFinalSubmit}
+              disabled={submitting}
+              className="w-full h-12 rounded-full bg-accent text-black text-[15px] font-bold active:scale-[0.98] transition-transform disabled:opacity-50"
+            >
+              {submitting ? "Sending…" : "Submit for review"}
+            </button>
           </div>
-        )}
-
-        <EventReviewForm
-          data={editedData}
-          missing={missing}
-          imageUrl={imageUrl}
-          onFieldChange={updateEditedData}
-          onPlaceSelected={handlePlaceSelected}
-          onCitySelected={handleCitySelected}
-          onTogglePrivateLocation={togglePrivateLocation}
-          onToggleVibeTag={toggleVibeTag}
-        />
-
-        {/* Action Buttons */}
-        <div className="flex gap-3 w-full max-w-2xl">
-          <button
-            onClick={resetToStart}
-            className="flex-1 rounded-2xl border-2 border-white/10 text-white font-display text-lg tracking-wide px-6 py-3 transition-all hover:border-white/30"
-          >
-            Back
-          </button>
-          <button
-            onClick={handleFinalSubmit}
-            disabled={submitting}
-            className="flex-1 rounded-2xl bg-accent hover:bg-accent-hover text-black font-display font-bold text-lg tracking-wide px-6 py-3 transition-transform active:scale-95 disabled:opacity-50"
-          >
-            {submitting ? "Submitting..." : "Submit Event"}
-          </button>
         </div>
       </main>
     );
   }
 
   // SUCCESS STAGE
-  if (stage === "success" && confirmation) {
+  if (stage === "success" && submittedName) {
     return (
-      <main className="flex flex-col items-center justify-center min-h-screen px-6 py-12 gap-6 text-center">
-        <span className="text-6xl">📬</span>
-        <h1 className="font-display font-extrabold text-4xl tracking-tight">Pending Review</h1>
-        <p className="text-muted max-w-sm">
-          Your event is under review. We&apos;ll approve it within 24 hours.
+      <main className="flex flex-col items-center justify-center min-h-screen gap-4 px-gutter text-center">
+        <span className="w-14 h-14 rounded-full bg-accent text-black flex items-center justify-center" aria-hidden>
+          <Check size={28} strokeWidth={3} />
+        </span>
+        <h1 className="text-title">Sent for review</h1>
+        <p className="text-[15px] text-muted max-w-xs">
+          <span className="text-foreground font-semibold">{submittedName}</span> is in the queue. We usually review within
+          24 hours and email you when it&apos;s live — with a link that&apos;s ready to share.
         </p>
-
-        <button
-          onClick={async () => {
-            const shareData = {
-              title: confirmation.eventName,
-              text: "Check out this event on Find Your Night!",
-              url: confirmation.shareUrl,
-            };
-            if (navigator.share) {
-              await navigator.share(shareData);
-            } else {
-              await navigator.clipboard.writeText(confirmation.shareUrl);
-            }
-          }}
-          className="rounded-2xl bg-accent/20 border-2 border-accent text-accent font-display text-lg tracking-wide px-8 py-3 transition-all hover:bg-accent/30"
-        >
-          Share Event
-        </button>
-
-        <PicksLink className="rounded-2xl bg-accent hover:bg-accent-hover text-black font-display font-bold text-lg tracking-wide px-8 py-3 transition-transform active:scale-95">
-          Back Home
-        </PicksLink>
+        <div className="mt-2 flex flex-col gap-2 w-full max-w-xs">
+          <PicksLink className="h-12 inline-flex items-center justify-center rounded-full bg-accent text-black text-[15px] font-bold active:scale-[0.98] transition-transform">
+            Back to Tonight
+          </PicksLink>
+          <button
+            type="button"
+            onClick={() => {
+              setSubmittedName(null);
+              resetToStart();
+            }}
+            className="h-11 text-[14px] text-muted active:opacity-70"
+          >
+            Post another
+          </button>
+        </div>
       </main>
     );
   }

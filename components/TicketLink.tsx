@@ -7,18 +7,27 @@ interface Props {
   eventId: string;
   eventName: string;
   hasPrice: boolean;
+  className?: string;
+  children?: React.ReactNode;
 }
 
-export default function TicketLink({ href, eventId, eventName, hasPrice }: Props) {
+export default function TicketLink({
+  href,
+  eventId,
+  eventName,
+  hasPrice,
+  className = "text-sm text-accent underline underline-offset-4",
+  children = "Tickets / Details",
+}: Props) {
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-sm text-accent underline underline-offset-4"
+      className={className}
       onClick={() => track("ticket_link_clicked", { event_id: eventId, event_name: eventName, has_price: hasPrice })}
     >
-      Tickets / Details
+      {children}
     </a>
   );
 }

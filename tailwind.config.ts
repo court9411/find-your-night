@@ -88,6 +88,10 @@ const config: Config = {
           "70%": { boxShadow: "0 0 0 22px rgb(var(--green) / 0)" },
           "100%": { boxShadow: "0 0 0 0 rgb(var(--green) / 0)" },
         },
+        sheetUp: {
+          "0%": { transform: "translateY(100%)" },
+          "100%": { transform: "translateY(0)" },
+        },
         cardPop: {
           "0%": { transform: "scale(1)" },
           "45%": { transform: "scale(1.1)" },
@@ -102,6 +106,7 @@ const config: Config = {
         driftFloat: "driftFloat 6s ease-in-out infinite",
         pulseRing: "pulseRing 1.6s ease-out infinite",
         cardPop: "cardPop 0.25s ease-out",
+        sheetUp: "sheetUp 0.22s ease-out",
       },
     },
   },

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { EVENT_CATEGORIES } from "@/lib/vibeCategories";
+import ReportsPanel from "@/components/admin/ReportsPanel";
 
 interface PendingEvent {
   id: string;
@@ -50,7 +51,7 @@ interface PendingVenue {
   created_at: string;
 }
 
-type TabType = "pending-events" | "submissions" | "pending-venues";
+type TabType = "pending-events" | "submissions" | "pending-venues" | "reports";
 const STATUS_FILTERS = ["pending", "approved", "rejected", "all"] as const;
 
 export default function AdminDashboard() {
@@ -115,9 +116,10 @@ export default function AdminDashboard() {
       loadPendingEvents();
     } else if (tab === "submissions") {
       loadSubmissions();
-    } else {
+    } else if (tab === "pending-venues") {
       loadPendingVenues();
     }
+    // "reports" loads itself (ReportsPanel).
   }, [tab]);
 
   async function updateEventStatus(id: string, status: "approved" | "rejected") {
@@ -418,10 +420,20 @@ export default function AdminDashboard() {
         >
           Pending Venues
         </button>
+        <button
+          onClick={() => setTab("reports")}
+          className={`px-4 py-3 font-display text-sm tracking-wide transition-colors ${
+            tab === "reports"
+              ? "text-accent border-b-2 border-accent"
+              : "text-muted hover:text-white"
+          }`}
+        >
+          Reports
+        </button>
       </div>
 
       {/* Filter */}
-      <div className="flex flex-wrap gap-2 w-full max-w-6xl">
+      <div className={`flex flex-wrap gap-2 w-full max-w-6xl ${tab === "reports" ? "hidden" : ""}`}>
         {STATUS_FILTERS.map((f) => (
           <button
             key={f}
@@ -758,6 +770,9 @@ export default function AdminDashboard() {
           )}
         </div>
       )}
+
+      {/* REPORTS TAB */}
+      {tab === "reports" && <ReportsPanel onUnauthorized={() => router.push("/admin/login")} />}
     </main>
   );
 }
