@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Search, X, Zap, Calendar } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Search, X } from "lucide-react";
 import { Venue } from "@/lib/types";
 import { PromoterEvent } from "@/lib/promoterEvent";
-import VenueRailCard from "@/components/VenueRailCard";
-import EventRailCard from "@/components/EventRailCard";
+import { Coords } from "@/lib/geo";
+import { eventToRow, venueToRow } from "@/lib/feedRows";
+import { VENUE_DETAIL_BACK_KEY } from "@/lib/storageKeys";
+import SectionHeader from "@/components/ui/SectionHeader";
+import FeedRow, { FeedRowData } from "@/components/feed/FeedRow";
 
 const DEBOUNCE_MS = 300;
 const MIN_QUERY = 2;
@@ -17,6 +20,8 @@ interface Props {
   onActiveChange?: (active: boolean) => void;
   /** Focus the input on mount (opened from the header search button). */
   autoFocus?: boolean;
+  /** Real location fix only (never the fallback) — gates distance in rows. */
+  userCoords?: Coords | null;
 }
 
 interface Results {
@@ -25,7 +30,18 @@ interface Results {
 }
 
 
-export default function PicksSearch({ userId, onActiveChange, autoFocus = false }: Props) {
+function rememberBackUrl() {
+  try {
+    sessionStorage.setItem(VENUE_DETAIL_BACK_KEY, window.location.pathname + window.location.search);
+  } catch {}
+}
+
+/**
+ * Search results render as the same FeedRows the home feed uses — same
+ * thumbnail (object-cover, never letterboxed) and the same FallbackImage
+ * name-tile when there's no usable image.
+ */
+export default function PicksSearch({ userId, onActiveChange, autoFocus = false, userCoords = null }: Props) {
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [results, setResults] = useState<Results | null>(null);
@@ -77,8 +93,28 @@ export default function PicksSearch({ userId, onActiveChange, autoFocus = false 
     setResults(null);
   }
 
-  function hideEvent(id: string) {
-    setResults((prev) => (prev ? { ...prev, events: prev.events.filter((e) => e.id !== id) } : prev));
+  function hideRow(row: FeedRowData) {
+    setResults((prev) =>
+      prev
+        ? row.kind === "event"
+          ? { ...prev, events: prev.events.filter((e) => e.id !== row.id) }
+          : { ...prev, venues: prev.venues.filter((v) => v.id !== row.id) }
+        : prev
+    );
+  }
+
+  const venueRows = useMemo(
+    () => (results?.venues ?? []).map((v) => venueToRow(v, userCoords)).filter((r): r is FeedRowData => r !== null),
+    [results, userCoords]
+  );
+  const eventRows = useMemo(() => (results?.events ?? []).map((e) => eventToRow(e, userCoords)), [results, userCoords]);
+
+  function handleEventClick(index: number) {
+    try {
+      // Event pages read this to swipe through the rest of the results.
+      sessionStorage.setItem(SEARCH_QUEUE_KEY, JSON.stringify({ ids: eventRows.map((r) => r.id), index }));
+    } catch {}
+    if (results?.events[index]?.venue_id) rememberBackUrl();
   }
 
   const hasResults = !!results && (results.venues.length > 0 || results.events.length > 0);
@@ -86,9 +122,9 @@ export default function PicksSearch({ userId, onActiveChange, autoFocus = false 
     active && !loading && debounced.length >= MIN_QUERY && !!results && !hasResults;
 
   return (
-    <div className="px-5 pb-3">
+    <div className="pb-3">
       {/* Input */}
-      <div className="relative">
+      <div className="relative mx-gutter">
         <Search
           className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none"
           size={18}
@@ -118,66 +154,67 @@ export default function PicksSearch({ userId, onActiveChange, autoFocus = false 
       {active && (
         <div className="mt-4 flex flex-col gap-6">
           {loading && (
-            <div className="flex gap-3.5 overflow-hidden">
-              {[0, 1].map((i) => (
-                <div key={i} className="flex-none w-44 h-44 glass-card rounded-2xl animate-pulse" />
+            <div className="flex flex-col" aria-hidden>
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="flex items-center gap-3 px-gutter py-2">
+                  <div className="w-16 h-[76px] rounded-thumb bg-surface animate-pulse" />
+                  <div className="flex-1 flex flex-col gap-2">
+                    <div className="h-4 w-3/4 rounded bg-surface animate-pulse" />
+                    <div className="h-3 w-1/2 rounded bg-surface animate-pulse" />
+                  </div>
+                </div>
               ))}
             </div>
           )}
 
           {!loading && debounced.length < MIN_QUERY && (
-            <p className="text-xs text-muted/60 px-1">Keep typing to search…</p>
+            <p className="text-meta text-muted px-gutter">Keep typing to search…</p>
           )}
 
           {noResults && (
-            <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
-              <span className="text-4xl">🔍</span>
-              <p className="text-muted text-sm">No matches for &ldquo;{debounced}&rdquo;.</p>
-              <p className="text-muted/60 text-xs">Try a venue name, event, or a vibe like &ldquo;rooftop.&rdquo;</p>
+            <div className="flex flex-col items-center justify-center gap-2 py-10 px-gutter text-center">
+              <p className="text-[15px] font-semibold text-foreground">No matches for &ldquo;{debounced}&rdquo;.</p>
+              <p className="text-meta text-muted">Try a venue name, event, or a vibe like &ldquo;rooftop.&rdquo;</p>
             </div>
           )}
 
-          {hasResults && results.venues.length > 0 && (
-            <div>
-              <h3 className="font-display font-bold text-base tracking-wide mb-3 flex items-center gap-2">
-                <Zap className="text-accent" size={18} aria-hidden />
-                Venues
-              </h3>
-              <div className="flex flex-wrap gap-3.5">
-                {results.venues.map((venue) => (
-                  <VenueRailCard
-                    key={venue.id ?? venue.name}
-                    venue={venue}
+          {!loading && venueRows.length > 0 && (
+            <section className="flex flex-col gap-1">
+              <SectionHeader title="Venues" className="mb-1" />
+              <ul className="flex flex-col">
+                {venueRows.map((row, i) => (
+                  <FeedRow
+                    key={`venue-${row.id}`}
+                    row={row}
                     userId={userId}
-                    href={venue.id ? `/venue/${venue.id}` : undefined}
+                    section="Search"
+                    position={i}
+                    onClick={rememberBackUrl}
+                    onHide={() => hideRow(row)}
                   />
                 ))}
-              </div>
-            </div>
+              </ul>
+            </section>
+          )}
+          {!loading && eventRows.length > 0 && (
+            <section className="flex flex-col gap-1">
+              <SectionHeader title="Events" className="mb-1" />
+              <ul className="flex flex-col">
+                {eventRows.map((row, i) => (
+                  <FeedRow
+                    key={`event-${row.id}`}
+                    row={row}
+                    userId={userId}
+                    section="Search"
+                    position={i}
+                    onClick={() => handleEventClick(i)}
+                    onHide={() => hideRow(row)}
+                  />
+                ))}
+              </ul>
+            </section>
           )}
 
-          {hasResults && results.events.length > 0 && (
-            <div>
-              <h3 className="font-display font-bold text-base tracking-wide mb-3 flex items-center gap-2">
-                <Calendar className="text-accent" size={18} aria-hidden />
-                Events
-              </h3>
-              <div className="flex flex-wrap gap-3.5">
-                {results.events.map((event, index) => (
-                  <EventRailCard
-                    key={event.id}
-                    event={event}
-                    index={index}
-                    section="lineup"
-                    queueKey={SEARCH_QUEUE_KEY}
-                    queueIds={results.events.map((e) => e.id)}
-                    userId={userId}
-                    onHide={hideEvent}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       )}
     </div>

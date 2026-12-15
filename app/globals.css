@@ -46,14 +46,29 @@
 body {
   color: rgb(var(--text));
   background-color: rgb(var(--bg));
-  background-image:
-    radial-gradient(ellipse 90% 55% at 50% -5%, rgba(123, 92, 255, 0.14), transparent 55%),
-    radial-gradient(ellipse 80% 50% at 20% 0%, rgba(255, 107, 53, 0.15), transparent 60%),
-    radial-gradient(ellipse 60% 50% at 80% 20%, rgba(123, 92, 255, 0.12), transparent 60%),
-    radial-gradient(ellipse 60% 40% at 50% 100%, rgba(255, 107, 53, 0.08), transparent 60%);
-  background-attachment: fixed;
   min-height: 100vh;
   position: relative;
+}
+
+/* Hero glow. A fixed-height layer pinned to the top of the page, not a body
+   background: iOS Safari ignores background-attachment: fixed, so the old
+   gradient scaled with the body's height — stretched into a narrowing shape
+   with hard black corners on the long feed, and shrank to nothing in the
+   short search view. Fixed px height = same frame on every page. Every
+   gradient fades to transparent well inside the box, so it has no edge. */
+body::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 560px;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse 90% 50% at 50% 0%, rgba(123, 92, 255, 0.14), transparent 70%),
+    radial-gradient(ellipse 80% 45% at 15% 0%, rgba(255, 107, 53, 0.13), transparent 70%),
+    radial-gradient(ellipse 70% 40% at 85% 25%, rgba(123, 92, 255, 0.1), transparent 70%);
 }
 
 body::after {

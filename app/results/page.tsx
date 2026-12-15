@@ -322,14 +322,16 @@ function TonightContent() {
         }
       />
 
-      {/* Search — hides the normal feed while a query is active */}
+      {/* Search — hides the normal feed while a query is active. Derived
+          from searchOpen too: closing unmounts PicksSearch before it can
+          report "inactive", which used to leave the feed hidden. */}
       {searchOpen && (
         <div className="pt-1">
-          <PicksSearch userId={userId} onActiveChange={setSearchActive} autoFocus />
+          <PicksSearch userId={userId} onActiveChange={setSearchActive} autoFocus userCoords={distanceCoords} />
         </div>
       )}
 
-      {!searchActive && (
+      {!(searchOpen && searchActive) && (
         <>
       <div className="px-gutter pt-3">
         <h1 className="text-title">
