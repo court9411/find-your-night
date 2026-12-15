@@ -9,7 +9,7 @@ export default function FindMyNightBanner() {
         <Sparkles className="text-accent-pink shrink-0" size={20} aria-hidden />
         <div className="flex-1 min-w-0">
           <p className="text-[14px] font-bold leading-tight">Not sure what tonight is?</p>
-          <p className="text-meta text-muted leading-tight">3 quick swipes. One solid answer.</p>
+          <p className="text-meta text-muted leading-tight">3 quick questions. A plan for tonight.</p>
         </div>
         <Link
           href="/picker"

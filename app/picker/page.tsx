@@ -2,107 +2,158 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Venue } from "@/lib/types";
-import { getRankedVenues } from "@/lib/scoring";
-import { readCachedCoords } from "@/lib/geoStorage";
+import { readCachedCoords, GEO_COORDS_KEY, GEO_DENIED_KEY } from "@/lib/geoStorage";
+import { useLocation } from "@/lib/useLocation";
 import { getAnonId } from "@/lib/anon";
 import { createClient } from "@/lib/supabase/client";
-import { pickPickerVenues, NightOrDay, GroupSize, PICKER_MOOD_CONTEXT } from "@/lib/pickerMatch";
-import { logPickerSwipe } from "@/lib/pickerSwipe";
-import { seedPickerAffinity } from "@/lib/pickerAffinity";
-import { haversineMiles } from "@/lib/geo";
-import PickerSwipeStack from "@/components/PickerSwipeStack";
-import PickerMatchCard from "@/components/PickerMatchCard";
+import { Coords } from "@/lib/geo";
+import { PlanBudget, PlanGroup, PlanMode, PlanResult } from "@/lib/planBuilder";
+import PlanResults from "@/components/plan/PlanResults";
 import StaticPreferenceOnboarding, {
   StaticPreferenceAnswers,
 } from "@/components/onboarding/StaticPreferenceOnboarding";
 
-type Step = "checking" | "onboarding" | "night_or_day" | "group_size" | "loading" | "swipe" | "done" | "empty";
+type Step = "checking" | "onboarding" | "mode" | "group" | "budget" | "loading" | "results" | "error";
 
-const NEARBY_MILES = 0.5;
+interface Option<T> {
+  value: T;
+  label: string;
+  sub: string;
+}
 
-const NIGHT_OR_DAY_OPTIONS: { value: NightOrDay; label: string; sub: string }[] = [
+const MODE_OPTIONS: Option<PlanMode>[] = [
   { value: "night", label: "Night person", sub: "Bars, clubs, late-night energy" },
   { value: "day", label: "Daytime adventure", sub: "Outdoor, brunch, daylight hours" },
 ];
 
-const GROUP_SIZE_OPTIONS: { value: GroupSize; label: string; sub: string }[] = [
-  { value: "solo", label: "Solo", sub: "Just me tonight" },
+const GROUP_OPTIONS: Option<PlanGroup>[] = [
+  { value: "solo", label: "Solo", sub: "Just me" },
   { value: "2", label: "2", sub: "Me and one other" },
   { value: "3-5", label: "3-5", sub: "Small group" },
   { value: "6+", label: "6+", sub: "Big crew" },
 ];
 
-function PrimaryButton({
-  children,
-  onClick,
-  disabled,
-}: {
-  children: React.ReactNode;
-  onClick?: () => void;
-  disabled?: boolean;
-}) {
+const BUDGET_OPTIONS: Option<PlanBudget>[] = [
+  { value: "cheap", label: "Keep it cheap", sub: "$ · happy hours, no-cover spots" },
+  { value: "mid", label: "Normal night out", sub: "$$ · nothing crazy" },
+  { value: "splurge", label: "Treat ourselves", sub: "$$$ · worth it tonight" },
+  { value: "any", label: "Doesn't matter", sub: "Just show me the best" },
+];
+
+function PrimaryButton({ children, onClick, disabled }: { children: React.ReactNode; onClick?: () => void; disabled?: boolean }) {
   return (
     <button
+      type="button"
       onClick={onClick}
       disabled={disabled}
-      className="w-full rounded-full bg-accent hover:bg-accent-hover text-black font-display font-bold text-lg tracking-wide py-4 active:scale-[0.98] transition-transform disabled:opacity-30"
+      className="w-full h-14 rounded-full bg-accent text-black font-display font-bold text-lg active:scale-[0.98] transition-transform disabled:opacity-30"
     >
       {children}
     </button>
   );
 }
 
-function CloseCorner({ onClick }: { onClick: () => void }) {
+function Question<T extends string>({
+  step,
+  title,
+  sub,
+  options,
+  value,
+  onChange,
+  onNext,
+  nextLabel,
+  onClose,
+}: {
+  step: number;
+  title: string;
+  sub: string;
+  options: Option<T>[];
+  value: T | null;
+  onChange: (v: T) => void;
+  onNext: () => void;
+  nextLabel: string;
+  onClose: () => void;
+}) {
   return (
-    <button onClick={onClick} className="absolute top-6 right-5 text-xs text-muted/50 hover:text-muted transition-colors z-10">
-      Close
-    </button>
+    <main className="relative flex flex-col justify-between min-h-[calc(100dvh_-_var(--nav-space,0px))] px-gutter pt-6 pb-6">
+      <div className="animate-fadeUp opacity-0">
+        <div className="flex items-center justify-between h-11">
+          <p className="text-meta text-muted">Question {step} of 3</p>
+          <button type="button" onClick={onClose} className="h-11 px-2 -mr-2 text-meta text-muted active:opacity-70">
+            Close
+          </button>
+        </div>
+        <h2 className="mt-8 font-display font-bold text-[28px] leading-tight">{title}</h2>
+        <p className="mt-2 text-sm text-muted">{sub}</p>
+
+        <div className="mt-6 flex flex-col gap-3" role="radiogroup" aria-label={title}>
+          {options.map((opt) => {
+            const isOn = value === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="radio"
+                aria-checked={isOn}
+                onClick={() => onChange(opt.value)}
+                className={`w-full min-h-[64px] px-5 py-3.5 rounded-card flex flex-col items-start text-left transition-colors active:scale-[0.98] ${
+                  isOn ? "bg-accent text-black" : "bg-surface border border-line"
+                }`}
+              >
+                <span className="font-display font-bold text-lg">{opt.label}</span>
+                <span className={`text-sm mt-0.5 ${isOn ? "text-black/80" : "text-muted"}`}>{opt.sub}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="pt-6">
+        <PrimaryButton onClick={onNext} disabled={!value}>
+          {nextLabel}
+        </PrimaryButton>
+      </div>
+    </main>
   );
 }
 
-export default function SmartNightPicker() {
+const SHORT_LOCATION_WAIT_MS = 6000;
+
+export default function PlanMyNight() {
   const router = useRouter();
+  const { request: requestLocation } = useLocation();
   const [step, setStep] = useState<Step>("checking");
-  const [nightOrDay, setNightOrDay] = useState<NightOrDay | null>(null);
-  const [groupSize, setGroupSize] = useState<GroupSize | null>(null);
+  const [mode, setMode] = useState<PlanMode | null>(null);
+  const [group, setGroup] = useState<PlanGroup | null>(null);
+  const [budget, setBudget] = useState<PlanBudget | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
-  const [picks, setPicks] = useState<Venue[]>([]);
-  const [sparse, setSparse] = useState(false);
-  const [interested, setInterested] = useState<Venue[]>([]);
-  const [winner, setWinner] = useState<Venue | null>(null);
-  const [usedFallbackLocation, setUsedFallbackLocation] = useState(false);
+  const [result, setResult] = useState<PlanResult | null>(null);
+  const [origin, setOrigin] = useState<Coords | null>(null);
+  const [shuffling, setShuffling] = useState(false);
 
   // One-time gate: an existing user who never completed the static
-  // onboarding questions (checked via onboarding_completed_at, not the
-  // narrative flow's localStorage flag — this needs to work cross-device)
-  // sees them here before falling into the Picker's own session questions.
-  // Anonymous users have no profile row to gate on, so they skip straight
-  // through, same as today.
+  // onboarding questions sees them here first (checked server-side so it
+  // works cross-device). Anonymous users skip straight through.
   useEffect(() => {
     let cancelled = false;
     async function loadUserAndGate() {
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (cancelled) return;
       setUserId(user?.id ?? null);
-
       if (!user) {
-        setStep("night_or_day");
+        setStep("mode");
         return;
       }
-
       try {
         const res = await fetch("/api/profile", { cache: "no-store" });
         if (!res.ok) throw new Error(`/api/profile returned ${res.status}`);
         const { profile } = await res.json();
-        if (cancelled) return;
-        setStep(profile?.onboarding_completed_at ? "night_or_day" : "onboarding");
+        if (!cancelled) setStep(profile?.onboarding_completed_at ? "mode" : "onboarding");
       } catch (err) {
-        // Fail closed, not open — a transient fetch/auth hiccup here should
-        // never silently let a never-onboarded user skip straight past the
-        // gate. Worst case on error: an already-onboarded user sees the
-        // questions again, which is far safer than the reverse.
+        // Fail closed: worst case an onboarded user sees the questions again.
         console.error("Picker onboarding gate check failed:", err);
         if (!cancelled) setStep("onboarding");
       }
@@ -119,264 +170,179 @@ export default function SmartNightPicker() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         userId,
-        anonId: getAnonId(),
+        anonId: safeAnonId(),
         activityInterests: answers.activityInterests,
         musicPrefs: answers.musicPrefs,
         priceLevels: answers.priceLevels,
       }),
     }).catch(() => {});
-    setStep("night_or_day");
+    setStep("mode");
   }
 
-  // Picker promises "3 quick swipes, one solid answer" (PickerEntryCard) —
-  // pickPickerVenues already caps at exactly 3, and there's deliberately no
-  // mid-session refill/backfill here anymore, so the stack never grows
-  // past what that promise says.
-  async function findPicks() {
-    if (!nightOrDay) return;
+  /** A real fix if we have or can quickly get one; null means "plan city-wide". */
+  async function resolveOrigin(): Promise<Coords | null> {
+    const cached = readCachedCoords();
+    if (cached.precise) return { lat: cached.lat, lng: cached.lng };
+    try {
+      if (sessionStorage.getItem(GEO_DENIED_KEY) === "1") return null;
+    } catch {}
+    try {
+      const loc = await Promise.race([
+        requestLocation(),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), SHORT_LOCATION_WAIT_MS)),
+      ]);
+      const next = { lat: loc.lat, lng: loc.lng };
+      try {
+        sessionStorage.setItem(GEO_COORDS_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    } catch {
+      return null;
+    }
+  }
+
+  async function fetchPlans(args: { origin: Coords | null; seed: number; avoidIds: string[] }): Promise<PlanResult> {
+    const res = await fetch("/api/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode,
+        group,
+        budget,
+        lat: args.origin?.lat ?? null,
+        lng: args.origin?.lng ?? null,
+        anonId: safeAnonId(),
+        seed: args.seed,
+        avoidIds: args.avoidIds,
+      }),
+    });
+    if (!res.ok) throw new Error(`/api/plan returned ${res.status}`);
+    const data = (await res.json()) as PlanResult;
+    if (!data.plans || data.plans.length === 0) throw new Error("no plans");
+    return data;
+  }
+
+  async function buildPlan() {
     setStep("loading");
     try {
-      // Neither of these should ever be able to stop the RPC call from
-      // firing. readCachedCoords() already can't throw, but it also can't
-      // distinguish "no location available" from "here's a real fix" —
-      // precise=false means nothing's cached (no permission granted yet, or
-      // this is a fresh session that never visited a page requesting it),
-      // so send null rather than the silent Cincinnati-center fallback:
-      // rank_venues_for_user ranks on vibe/price/group-size/live-crowd
-      // instead of distance when lat/lng are missing, which is more honest
-      // than pretending downtown Cincinnati is the user's real location.
-      // getAnonId() touches localStorage, which throws in some contexts
-      // (e.g. private browsing) — guard it so that alone can't abort the
-      // whole flow either.
-      const coords = readCachedCoords();
-      const hasPreciseLocation = coords.precise;
-      setUsedFallbackLocation(!hasPreciseLocation);
-      let anonId: string | null = null;
-      try {
-        anonId = getAnonId();
-      } catch (err) {
-        console.error("Picker: getAnonId failed, proceeding without it:", err);
-      }
-      const { venueCategories, sessionVibes } = PICKER_MOOD_CONTEXT[nightOrDay];
-      const rankArgs = {
-        lat: hasPreciseLocation ? coords.lat : null,
-        lng: hasPreciseLocation ? coords.lng : null,
-        limit: 20,
-        venueCategories,
-        sessionVibes,
-        groupSize,
-      };
-      let ranked = await getRankedVenues({ userId, anonId, ...rankArgs });
-
-      // rank_venues_for_user (the RPC this call hits) can legitimately run
-      // dry for a signed-in account with enough history — e.g. everything
-      // nearby already swiped through — while the same call with no
-      // p_user_id still has a full pool. Retry once without personalization
-      // rather than dead-ending someone who's simply used the app a lot;
-      // same "degrade instead of go blank" convention as the Tonight rail's
-      // live-density fallback.
-      if (ranked.length === 0 && userId) {
-        ranked = await getRankedVenues({ userId: null, anonId, ...rankArgs });
-      }
-
-      if (ranked.length === 0) {
-        setStep("empty");
-        return;
-      }
-
-      const { picks: nextPicks, sparse: nextSparse } = pickPickerVenues(ranked, { nightOrDay });
-      setPicks(nextPicks);
-      setSparse(nextSparse);
-      setStep("swipe");
+      const here = await resolveOrigin();
+      setOrigin(here);
+      setResult(await fetchPlans({ origin: here, seed: 1, avoidIds: [] }));
+      setStep("results");
     } catch (err) {
-      console.error("Smart Night Picker: failed to load ranked venues:", err);
-      setStep("empty");
+      console.error("Plan My Night failed:", err);
+      setStep("error");
     }
   }
 
-  function handleSwipe(venue: Venue, direction: "left" | "right") {
-    if (direction === "right") {
-      setInterested((prev) => [...prev, venue]);
-    }
-    // Both directions get logged now that picker_swipes.direction accepts
-    // 'left' too — passes are cheap negative signal alongside the likes.
-    if (venue.id && nightOrDay && groupSize) {
-      logPickerSwipe({ userId, anonId: getAnonId(), venueId: venue.id, direction, nightOrDay, groupSize });
+  async function shuffle() {
+    if (!result) return;
+    setShuffling(true);
+    try {
+      const avoidIds = result.plans.flatMap((p) => p.stops.map((s) => s.id));
+      setResult(await fetchPlans({ origin, seed: Date.now() % 1_000_000_007, avoidIds }));
+    } catch (err) {
+      // Keep the current plans rather than blanking the screen.
+      console.error("Shuffle failed:", err);
+    } finally {
+      setShuffling(false);
     }
   }
 
-  function handleExhausted() {
-    const likedIds = interested.filter((v) => v.id).map((v) => v.id as string);
-    // Fire-and-forget: the winner screen shouldn't wait on a network call
-    // whose payoff is future sessions, not this one.
-    if (likedIds.length > 0) {
-      seedPickerAffinity({ userId, anonId: getAnonId(), likedVenueIds: likedIds });
-    }
-    setWinner(interested[0] ?? picks[0] ?? null);
-    setStep("done");
-  }
+  const close = () => router.push("/results");
 
-  if (step === "night_or_day") {
+  if (step === "checking") return <main className="min-h-[calc(100dvh_-_var(--nav-space,0px))]" />;
+  if (step === "onboarding") return <StaticPreferenceOnboarding onComplete={handleOnboardingComplete} />;
+
+  if (step === "mode") {
     return (
-      <main className="relative flex flex-col justify-between min-h-[calc(100dvh_-_var(--nav-space,0px))] px-6 pt-24 pb-10">
-        <CloseCorner onClick={() => router.push("/results")} />
-        <div className="animate-fadeUp opacity-0">
-          <h2 className="font-display font-bold text-white text-[28px]">Night person, or daytime adventure?</h2>
-          <p className="mt-2 text-sm text-muted">We&apos;ll shape your 3 picks around this.</p>
-
-          <div className="mt-6 flex flex-col gap-3">
-            {NIGHT_OR_DAY_OPTIONS.map((opt) => {
-              const isOn = nightOrDay === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  onClick={() => setNightOrDay(opt.value)}
-                  className={`w-full px-5 py-4 rounded-2xl flex flex-col items-start text-left transition-all active:scale-[0.98] ${
-                    isOn
-                      ? "bg-accent animate-cardPop shadow-[0_0_16px_rgb(var(--green)/0.35)]"
-                      : "bg-transparent border border-line"
-                  }`}
-                >
-                  <span className={`font-display font-bold text-lg ${isOn ? "text-black" : "text-accent"}`}>{opt.label}</span>
-                  <span className={`text-sm font-medium mt-0.5 ${isOn ? "text-black" : "text-white"}`}>{opt.sub}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div>
-          <PrimaryButton onClick={() => setStep("group_size")} disabled={!nightOrDay}>
-            Next
-          </PrimaryButton>
-        </div>
-      </main>
+      <Question
+        step={1}
+        title="Night person, or daytime adventure?"
+        sub="We'll build 3 plans around this."
+        options={MODE_OPTIONS}
+        value={mode}
+        onChange={setMode}
+        onNext={() => setStep("group")}
+        nextLabel="Next"
+        onClose={close}
+      />
     );
   }
 
-  if (step === "group_size") {
+  if (step === "group") {
     return (
-      <main className="relative flex flex-col justify-between min-h-[calc(100dvh_-_var(--nav-space,0px))] px-6 pt-24 pb-10">
-        <CloseCorner onClick={() => router.push("/results")} />
-        <div className="animate-fadeUp opacity-0">
-          <h2 className="font-display font-bold text-white text-[28px]">Who&apos;s coming tonight?</h2>
-          <p className="mt-2 text-sm text-muted">Helps us fine-tune future picks.</p>
-
-          <div className="mt-6 flex flex-col gap-3">
-            {GROUP_SIZE_OPTIONS.map((opt) => {
-              const isOn = groupSize === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  onClick={() => setGroupSize(opt.value)}
-                  className={`w-full px-5 py-4 rounded-2xl flex flex-col items-start text-left transition-all active:scale-[0.98] ${
-                    isOn
-                      ? "bg-accent animate-cardPop shadow-[0_0_16px_rgb(var(--green)/0.35)]"
-                      : "bg-transparent border border-line"
-                  }`}
-                >
-                  <span className={`font-display font-bold text-lg ${isOn ? "text-black" : "text-accent"}`}>{opt.label}</span>
-                  <span className={`text-sm font-medium mt-0.5 ${isOn ? "text-black" : "text-white"}`}>{opt.sub}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div>
-          <PrimaryButton onClick={findPicks} disabled={!groupSize}>
-            Find My Picks
-          </PrimaryButton>
-        </div>
-      </main>
+      <Question
+        step={2}
+        title="Who's coming?"
+        sub="Shapes how big the night gets."
+        options={GROUP_OPTIONS}
+        value={group}
+        onChange={setGroup}
+        onNext={() => setStep("budget")}
+        nextLabel="Next"
+        onClose={close}
+      />
     );
   }
 
-  if (step === "checking") {
-    return <main className="min-h-[calc(100dvh_-_var(--nav-space,0px))]" />;
-  }
-
-  if (step === "onboarding") {
-    return <StaticPreferenceOnboarding onComplete={handleOnboardingComplete} />;
+  if (step === "budget") {
+    return (
+      <Question
+        step={3}
+        title="What's the budget?"
+        sub="We'll stretch it if we have to — and tell you."
+        options={BUDGET_OPTIONS}
+        value={budget}
+        onChange={setBudget}
+        onNext={buildPlan}
+        nextLabel="Plan my night"
+        onClose={close}
+      />
+    );
   }
 
   if (step === "loading") {
     return (
-      <main className="flex flex-col items-center justify-center min-h-[calc(100dvh_-_var(--nav-space,0px))] px-6 gap-4 text-center">
-        <span className="text-4xl animate-pulse" aria-hidden>
-          🌙
-        </span>
-        <p className="font-display font-bold text-lg">Sizing up your night…</p>
+      <main className="flex flex-col items-center justify-center min-h-[calc(100dvh_-_var(--nav-space,0px))] px-gutter gap-3 text-center">
+        <span className="w-10 h-10 rounded-full border-2 border-line border-t-accent animate-spin" aria-hidden />
+        <p className="font-display font-bold text-lg">Building your night…</p>
+        <p className="text-meta text-muted">Checking what&apos;s open and what&apos;s on.</p>
       </main>
     );
   }
 
-  if (step === "swipe") {
+  if (step === "error" || !result) {
     return (
-      <main className="flex flex-col h-[calc(100dvh_-_var(--nav-space,0px))] px-3 pt-4 pb-4">
-        <div className="flex items-center justify-between px-2 mb-1 shrink-0">
-          <button onClick={() => router.push("/results")} className="flex items-center gap-1 text-muted text-sm active:opacity-70">
-            <span aria-hidden>←</span>
-            <span>Back</span>
+      <main className="flex flex-col items-center justify-center min-h-[calc(100dvh_-_var(--nav-space,0px))] gap-4 px-gutter text-center">
+        <p className="font-display font-bold text-lg">Couldn&apos;t build a plan just now</p>
+        <p className="text-meta text-muted max-w-xs">That&apos;s on us, not your answers. Try again, or browse what&apos;s on tonight.</p>
+        <div className="flex flex-col gap-2 w-full max-w-xs">
+          <PrimaryButton onClick={buildPlan}>Try again</PrimaryButton>
+          <button type="button" onClick={close} className="h-11 text-[15px] font-semibold text-muted active:opacity-70">
+            See what&apos;s on tonight
           </button>
-          <h2 className="font-display font-bold text-base tracking-wide">Swipe to decide</h2>
-          <span className="w-10" aria-hidden />
-        </div>
-        {sparse && (
-          <p className="text-xs text-muted text-center mb-1 max-w-xs mx-auto shrink-0">
-            Not many strong matches near you tonight — here&apos;s what we&apos;ve got.
-          </p>
-        )}
-        {!sparse && usedFallbackLocation && (
-          <p className="text-xs text-muted text-center mb-1 max-w-xs mx-auto shrink-0">
-            Using general picks — enable location for spots near you.
-          </p>
-        )}
-        <div className="flex-1 min-h-0">
-          <PickerSwipeStack venues={picks} onSwipe={handleSwipe} onExhausted={handleExhausted} />
         </div>
       </main>
     );
   }
 
-  if (step === "empty") {
-    return (
-      <main className="flex flex-col items-center justify-center min-h-[calc(100dvh_-_var(--nav-space,0px))] gap-4 px-5 text-center">
-        <span className="text-5xl" aria-hidden>
-          🌙
-        </span>
-        <p className="text-muted">No spots found nearby yet.</p>
-        <button
-          onClick={() => router.push("/results")}
-          className="rounded-2xl bg-accent hover:bg-accent-hover text-black font-display font-bold text-xl tracking-wide px-8 py-3"
-        >
-          Back to Picks
-        </button>
-      </main>
-    );
+  return (
+    <PlanResults
+      result={result}
+      userId={userId}
+      shuffling={shuffling}
+      noLocation={!origin}
+      onShuffle={shuffle}
+      onBack={close}
+    />
+  );
+}
+
+function safeAnonId(): string | null {
+  try {
+    return getAnonId();
+  } catch {
+    return null;
   }
-
-  // step === "done"
-  if (!winner) {
-    return (
-      <main className="flex flex-col items-center justify-center min-h-[calc(100dvh_-_var(--nav-space,0px))] gap-4 px-5 text-center">
-        <p className="text-muted">Couldn&apos;t land on a pick this time.</p>
-        <button onClick={() => router.push("/results")} className="text-accent text-sm underline underline-offset-4">
-          ← Back to Picks
-        </button>
-      </main>
-    );
-  }
-
-  const nearbyCount = picks.filter(
-    (v) =>
-      v !== winner &&
-      typeof v.lat === "number" &&
-      typeof v.lng === "number" &&
-      typeof winner.lat === "number" &&
-      typeof winner.lng === "number" &&
-      haversineMiles({ lat: winner.lat, lng: winner.lng }, { lat: v.lat, lng: v.lng }) <= NEARBY_MILES
-  ).length;
-
-  return <PickerMatchCard venue={winner} nearbyCount={nearbyCount} onBack={() => router.push("/results")} />;
 }
