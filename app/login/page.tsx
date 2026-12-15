@@ -146,7 +146,7 @@ function LoginForm() {
             autoComplete="email"
             inputMode="email"
             required
-            className="w-full rounded-2xl bg-white/[0.06] border border-card-border px-4 py-3.5 text-sm placeholder:text-muted/60 focus:outline-none focus:border-accent/50 transition-colors"
+            className="w-full rounded-2xl bg-white/[0.06] border border-card-border px-4 py-3.5 text-[16px] placeholder:text-muted/60 focus:outline-none focus:border-accent/50 transition-colors"
           />
 
           {error && (
@@ -164,11 +164,11 @@ function LoginForm() {
           </button>
         </form>
 
-        <p className="text-xs text-muted/50 text-center max-w-xs">
+        <p className="text-xs text-muted text-center max-w-xs">
           We&apos;ll email you a 6-digit code. No password needed.
         </p>
 
-        <PicksLink className="text-xs text-muted/60 hover:text-muted transition-colors">
+        <PicksLink className="inline-flex items-center h-11 px-2 text-xs text-muted hover:text-foreground transition-colors">
           ← Back to app
         </PicksLink>
       </main>
@@ -224,13 +224,13 @@ function LoginForm() {
         <button
           onClick={handleResend}
           disabled={cooldown > 0}
-          className="text-xs text-muted/60 hover:text-muted transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex items-center h-11 px-2 text-xs text-muted hover:text-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-50"
         >
           {cooldown > 0 ? `Resend code in ${cooldown}s` : "Resend code"}
         </button>
         <button
           onClick={() => { setStep("email"); setCode(""); setError(""); }}
-          className="text-xs text-muted/60 hover:text-muted transition-colors"
+          className="inline-flex items-center h-11 px-2 text-xs text-muted hover:text-foreground transition-colors"
         >
           Use a different email
         </button>

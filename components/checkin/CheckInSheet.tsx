@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useLocation } from "@/lib/useLocation";
 import { usePhotoCapture } from "@/lib/usePhotoCapture";
 import { compressImage } from "@/lib/imageCompression";
+import { track } from "@/lib/analytics";
 import { CHECKIN_MUSIC_TAGS, CROWD_LEVEL_OPTIONS, CrowdLevel, crowdLevelLabel, crowdLevelPinColor } from "@/lib/checkin";
 import { CHECKIN_POINTS } from "@/lib/checkinPoints";
 import { CheckinPosted } from "@/lib/checkinPrompt";
@@ -55,6 +56,10 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [, setTick] = useState(0);
+
+  useEffect(() => {
+    track("checkin_started", { venue_id: venue.id, path: window.location.pathname });
+  }, [venue.id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -120,6 +125,13 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Check-in failed");
 
+      track("checkin_completed", {
+        venue_id: venue.id,
+        crowd_level: crowdLevel,
+        points: typeof data.pointsAwarded === "number" ? data.pointsAwarded : 0,
+        is_update: isUpdate,
+        has_photo: !!photoPayload,
+      });
       onPosted({
         venueId: venue.id,
         crowdLevel,
@@ -267,6 +279,9 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
         >
           {submitting ? "Posting…" : coolingMinutes > 0 ? `Update in ${coolingMinutes} min` : isUpdate ? "Update report" : "Post check-in"}
         </button>
+        <p className="mt-2 text-center text-meta text-muted">
+          We check your location once to confirm you&apos;re here. It&apos;s never shown to anyone.
+        </p>
       </div>
 
       {showAuthModal && (

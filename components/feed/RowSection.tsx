@@ -50,6 +50,8 @@ export default function RowSection({ title, rows, userId, seeMoreHref, skeletonR
             key={`${row.kind}-${row.id}`}
             row={row}
             userId={userId}
+            section={typeof title === "string" ? title : undefined}
+            position={i}
             onClick={onRowClick ? () => onRowClick(row, i) : undefined}
             onHide={onRowHide ? () => onRowHide(row) : undefined}
           />

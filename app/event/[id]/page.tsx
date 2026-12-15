@@ -56,15 +56,28 @@ export default async function EventPage({ params }: PageProps) {
       <EventDetailTracker eventId={e.id} eventName={e.event_name} vibeTags={e.vibe_tags ?? []} />
 
       <header className="sticky top-0 z-30 flex items-center justify-between px-2 pt-[env(safe-area-inset-top)] bg-background/90 backdrop-blur">
-        <PicksLink className="w-11 h-11 flex items-center justify-center rounded-full text-foreground active:opacity-70">
-          <ArrowLeft size={20} aria-label="Back to Tonight" />
+        <PicksLink ariaLabel="Back to Tonight" className="w-11 h-11 flex items-center justify-center rounded-full text-foreground active:opacity-70">
+          <ArrowLeft size={20} aria-hidden="true" />
         </PicksLink>
         <SaveButton itemType="event" itemId={e.id} />
       </header>
 
       <div className="px-gutter pt-1 max-w-md mx-auto">
-        <div className="rounded-card overflow-hidden bg-surface-2">
-          <EventImage src={e.image_url} alt={e.event_name} tags={e.vibe_tags} className="w-full h-auto block" />
+        {/* Fixed 4:5 box so a late-loading flyer can't shove the page down.
+            Flyers of any shape sit whole inside it (object-contain) over a
+            blurred copy of themselves, so there are no empty bars. */}
+        <div className="relative aspect-[4/5] rounded-card overflow-hidden bg-surface-2">
+          {e.image_url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={e.image_url} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-50" />
+          )}
+          <EventImage
+            src={e.image_url}
+            alt={e.event_name}
+            tags={e.vibe_tags}
+            className="relative w-full h-full object-contain"
+            fallbackClassName="w-full h-full"
+          />
         </div>
 
         {ended && (
@@ -115,7 +128,7 @@ export default async function EventPage({ params }: PageProps) {
               address={e.address}
               lat={e.lat}
               lng={e.lng}
-              className="inline-flex items-start gap-2 text-[14px] text-foreground underline underline-offset-4"
+              className="inline-flex items-center gap-2 min-h-11 text-[14px] text-foreground underline underline-offset-4"
             />
           </div>
         )}

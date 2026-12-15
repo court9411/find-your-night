@@ -17,6 +17,13 @@ export default function PostHogProvider({ children }: { children: React.ReactNod
       capture_pageleave: true,
       persistence: "localStorage",
     });
+    // Once per browser session (a tab reopened later counts as a new open).
+    try {
+      if (!sessionStorage.getItem("fyn:opened")) {
+        sessionStorage.setItem("fyn:opened", "1");
+        posthog.capture("app_opened", { path: window.location.pathname, standalone: window.matchMedia("(display-mode: standalone)").matches });
+      }
+    } catch {}
 
     const supabase = createClient();
 

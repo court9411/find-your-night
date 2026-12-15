@@ -2,13 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { loadGoogleMaps, findAddressComponent } from "@/lib/googleMaps";
 import CityAutocompleteInput, { CitySelection } from "@/components/CityAutocompleteInput";
 import { track } from "@/lib/analytics";
 import OnboardingFlow, { ONBOARDED_KEY } from "@/components/OnboardingFlow";
 import WelcomeIntro, { SEEN_INTRO_KEY } from "@/components/WelcomeIntro";
 import HostEventLink from "@/components/HostEventLink";
-import { FALLBACK_COORDS, GEO_COORDS_KEY, GEO_AREA_KEY, GEO_DENIED_KEY } from "@/lib/geoStorage";
+import { FALLBACK_COORDS, GEO_COORDS_KEY, GEO_AREA_KEY } from "@/lib/geoStorage";
 import { SKIP_ONBOARDING } from "@/lib/featureFlags";
 
 export default function JustAsk() {
@@ -17,7 +16,7 @@ export default function JustAsk() {
   const [coords, setCoords] = useState(FALLBACK_COORDS);
   const [areaName, setAreaName] = useState<string | null>(null);
   const [precise, setPrecise] = useState(false);
-  const [showGeoNote, setShowGeoNote] = useState(false);
+  const showGeoNote = false;
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
   const [seenIntro, setSeenIntro] = useState<boolean | null>(null);
 
@@ -45,62 +44,10 @@ export default function JustAsk() {
     if (onboarded || SKIP_ONBOARDING) router.replace("/results");
   }, [onboarded, seenIntro, router]);
 
-  useEffect(() => {
-    if (!onboarded && !SKIP_ONBOARDING) return;
-    if (typeof window === "undefined" || !navigator.geolocation) return;
-    if (sessionStorage.getItem(GEO_DENIED_KEY) === "1") return;
-
-    // Reuse cached geolocation from this session
-    const cached = sessionStorage.getItem(GEO_COORDS_KEY);
-    if (cached) {
-      try {
-        setCoords(JSON.parse(cached));
-        setPrecise(true);
-        const area = sessionStorage.getItem(GEO_AREA_KEY);
-        if (area) setAreaName(area);
-        return;
-      } catch {}
-    }
-
-    // Prompt for location — show a brief note before the browser dialog fires
-    setShowGeoNote(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const c = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        setCoords(c);
-        setPrecise(true);
-        setShowGeoNote(false);
-        sessionStorage.setItem(GEO_COORDS_KEY, JSON.stringify(c));
-        track("location_granted", { source: "geolocation" });
-
-        // Reverse geocode to get area name for the proximity chip
-        try {
-          const g = await loadGoogleMaps();
-          const geocoder = new g.maps.Geocoder();
-          geocoder.geocode({ location: c }, (results, status) => {
-            if (status === "OK" && results?.[0]) {
-              const area =
-                findAddressComponent(
-                  results[0].address_components,
-                  "neighborhood",
-                  "sublocality_level_1",
-                  "sublocality",
-                  "locality"
-                ) || "Cincinnati";
-              setAreaName(area);
-              sessionStorage.setItem(GEO_AREA_KEY, area);
-            }
-          });
-        } catch {}
-      },
-      () => {
-        setShowGeoNote(false);
-        sessionStorage.setItem(GEO_DENIED_KEY, "1");
-        track("location_denied");
-      },
-      { timeout: 8000 }
-    );
-  }, [onboarded]);
+  // No automatic location request here anymore. On the normal path
+  // (intro → /results) it fired the system prompt on top of the welcome
+  // intro with no explanation; Tonight now asks, after its LocationPrimer
+  // explains why. The legacy screen below falls back to the city picker.
 
   function handleCitySelected(selection: CitySelection) {
     if (selection.lat === undefined || selection.lng === undefined) return;

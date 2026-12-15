@@ -1,11 +1,13 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { Coords } from "@/lib/geo";
 import { readCachedCoords, GEO_COORDS_KEY, GEO_DENIED_KEY } from "@/lib/geoStorage";
-import { useLocation } from "@/lib/useLocation";
+import { useLocation, getLocationPermission } from "@/lib/useLocation";
+import LocationPrimer from "@/components/LocationPrimer";
 import { track } from "@/lib/analytics";
 import { getAnonId } from "@/lib/anon";
 import { createClient } from "@/lib/supabase/client";
@@ -40,7 +42,7 @@ const WINDOW_TITLES: Record<HomeWindow, string> = {
 
 const EMPTY_COPY: Record<HomeWindow, string> = {
   now: "Nothing on in the next hour.",
-  tonight: "Nothing posted for tonight yet — check back soon.",
+  tonight: "No events posted for tonight yet.",
   weekend: "Nothing posted for this weekend yet.",
 };
 
@@ -103,6 +105,44 @@ function TonightContent() {
   // session-cached one the feed paints from (the user may have moved bars).
   const [promptCoords, setPromptCoords] = useState<Coords | null>(null);
 
+  // First fix: if they've already allowed location, just get it. Otherwise
+  // explain why first (LocationPrimer), then trigger the system prompt.
+  const [showPrimer, setShowPrimer] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => () => {
+    mounted.current = false;
+  }, []);
+
+  function markDenied() {
+    try {
+      sessionStorage.setItem(GEO_DENIED_KEY, "1");
+    } catch {}
+  }
+
+  function getFirstFix() {
+    requestLocation()
+      .then((loc) => {
+        if (!mounted.current) return;
+        const next = { lat: loc.lat, lng: loc.lng };
+        setUserCoords(next);
+        setIsPrecise(true);
+        setPromptCoords(next);
+        track("location_granted", { source: "tonight" });
+        try {
+          sessionStorage.setItem(GEO_COORDS_KEY, JSON.stringify(next));
+        } catch {}
+      })
+      .catch(() => {
+        if (!mounted.current) return;
+        // Denied or failed — stay on the fallback coords, isPrecise stays false.
+        markDenied();
+        track("location_denied", { source: "tonight" });
+      })
+      .finally(() => {
+        if (mounted.current) setLocationReady(true);
+      });
+  }
+
   useEffect(() => {
     if (locationReady) return;
     if (typeof window !== "undefined" && sessionStorage.getItem(GEO_DENIED_KEY) === "1") {
@@ -111,32 +151,14 @@ function TonightContent() {
       setLocationReady(true);
       return;
     }
-
-    let cancelled = false;
-    requestLocation()
-      .then((loc) => {
-        if (cancelled) return;
-        const next = { lat: loc.lat, lng: loc.lng };
-        setUserCoords(next);
-        setIsPrecise(true);
-        setPromptCoords(next);
-        try {
-          sessionStorage.setItem(GEO_COORDS_KEY, JSON.stringify(next));
-        } catch {}
-      })
-      .catch(() => {
-        if (cancelled) return;
-        try {
-          sessionStorage.setItem(GEO_DENIED_KEY, "1");
-        } catch {}
-        // Denied or failed — stay on the fallback coords, isPrecise stays false.
-      })
-      .finally(() => {
-        if (!cancelled) setLocationReady(true);
-      });
-    return () => {
-      cancelled = true;
-    };
+    getLocationPermission().then((state) => {
+      if (!mounted.current) return;
+      if (state === "granted") getFirstFix();
+      else if (state === "denied") {
+        markDenied();
+        setLocationReady(true);
+      } else setShowPrimer(true);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -175,6 +197,7 @@ function TonightContent() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [homeWindow, setHomeWindow] = useState<HomeWindow>("tonight");
   const [happening, setHappening] = useState<HappeningResponse | null>(null);
+  const [happeningFailed, setHappeningFailed] = useState(false);
   const [weekendItems, setWeekendItems] = useState<HappeningItem[] | null>(null);
 
   async function fetchPendingVisit() {
@@ -220,11 +243,15 @@ function TonightContent() {
       .then((data) => {
         if (cancelled) return;
         setHappening(data);
+        setHappeningFailed(false);
         track("results_viewed", { venue_count: data.items.length, precise_location: isPrecise });
       })
       .catch((err) => {
         console.error("Failed to load happening section:", err);
-        if (!cancelled) setHappening({ items: [], live: [] });
+        if (!cancelled) {
+          setHappening({ items: [], live: [] });
+          setHappeningFailed(true);
+        }
       });
     return () => {
       cancelled = true;
@@ -316,7 +343,14 @@ function TonightContent() {
           loads its own set (see app/api/home/happening). */}
       <div className="flex gap-2 px-gutter pt-4 pb-5" role="group" aria-label="When">
         {HOME_WINDOWS.map((w) => (
-          <Chip key={w.value} active={homeWindow === w.value} onClick={() => setHomeWindow(w.value)}>
+          <Chip
+            key={w.value}
+            active={homeWindow === w.value}
+            onClick={() => {
+              if (w.value !== homeWindow) track("time_window_changed", { from: homeWindow, to: w.value });
+              setHomeWindow(w.value);
+            }}
+          >
             {w.label}
           </Chip>
         ))}
@@ -355,17 +389,60 @@ function TonightContent() {
             seeMoreHref={homeWindow === "tonight" ? "/rail/tonight" : undefined}
           />
         ) : (
-          <p className="px-gutter text-meta text-muted">
-            {EMPTY_COPY[homeWindow]}
-            {homeWindow !== "tonight" && (
+          <div className="mx-gutter rounded-card border border-dashed border-line p-4">
+            {happeningFailed && homeWindow !== "weekend" ? (
               <>
-                {" "}
-                <button type="button" onClick={() => setHomeWindow("tonight")} className="text-accent font-semibold">
-                  See tonight →
+                <p className="text-[15px] font-semibold text-foreground">Couldn&apos;t load what&apos;s on</p>
+                <p className="mt-0.5 text-meta text-muted">Check your connection and try again.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHappeningFailed(false);
+                    setHappening(null);
+                    setHappeningRefresh((n) => n + 1);
+                  }}
+                  className="mt-3 h-11 px-5 rounded-full border border-line text-[14px] font-semibold text-foreground active:scale-[0.98] transition-transform"
+                >
+                  Try again
                 </button>
               </>
+            ) : (
+              <>
+                <p className="text-[15px] font-semibold text-foreground">{EMPTY_COPY[homeWindow]}</p>
+                <p className="mt-0.5 text-meta text-muted">
+                  {homeWindow === "tonight"
+                    ? "Spots are still open — get a plan built from what's around you."
+                    : "There's still plenty going on tonight."}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {homeWindow === "tonight" ? (
+                    <>
+                      <Link
+                        href="/picker"
+                        className="h-11 px-5 inline-flex items-center rounded-full bg-accent text-black text-[14px] font-bold active:scale-[0.98] transition-transform"
+                      >
+                        Plan my night
+                      </Link>
+                      <Link
+                        href="/map"
+                        className="h-11 px-5 inline-flex items-center rounded-full border border-line text-[14px] font-semibold text-foreground active:scale-[0.98] transition-transform"
+                      >
+                        Open Live Map
+                      </Link>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setHomeWindow("tonight")}
+                      className="h-11 px-5 rounded-full border border-line text-[14px] font-semibold text-foreground active:scale-[0.98] transition-transform"
+                    >
+                      See tonight
+                    </button>
+                  )}
+                </div>
+              </>
             )}
-          </p>
+          </div>
         )}
 
         <FindMyNightBanner />
@@ -405,6 +482,21 @@ function TonightContent() {
         />
       )}
       <Toast message={toast} onDone={() => setToast(null)} />
+
+      {showPrimer && (
+        <LocationPrimer
+          where="tonight"
+          onAllow={() => {
+            setShowPrimer(false);
+            getFirstFix();
+          }}
+          onNotNow={() => {
+            setShowPrimer(false);
+            markDenied();
+            setLocationReady(true);
+          }}
+        />
+      )}
 
       {surveyOpen && pendingVisit && (
         <VisitSurveyModal

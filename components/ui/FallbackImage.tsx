@@ -22,10 +22,13 @@ interface Props extends Omit<ImgHTMLAttributes<HTMLImageElement>, "src" | "onErr
   onLoadError?: () => void;
 }
 
+// Padding lives on a wrapper: on the clamped element itself, the next line
+// would peek out through the bottom padding (line-clamp clips at the padding box).
+const NAME_PAD: Record<TileSize, string> = { thumb: "p-1.5", card: "p-3", hero: "p-4" };
 const NAME_CLASS: Record<TileSize, string> = {
-  thumb: "p-1.5 text-[10px] leading-tight font-semibold line-clamp-3 text-center",
-  card: "p-3 text-card-title line-clamp-2",
-  hero: "p-4 text-section line-clamp-2",
+  thumb: "text-[10px] leading-tight font-semibold line-clamp-3 text-center",
+  card: "text-card-title line-clamp-2",
+  hero: "text-section line-clamp-2",
 };
 
 /**
@@ -67,7 +70,9 @@ export default function FallbackImage({
       className={`${className} ${fallbackClassName} flex ${size === "thumb" ? "items-center justify-center" : "items-end"} overflow-hidden`}
       style={{ background: style.background }}
     >
-      <span className={`${NAME_CLASS[size]} text-white/90 break-words`}>{name}</span>
+      <span className={`${NAME_PAD[size]} min-w-0`}>
+        <span className={`${NAME_CLASS[size]} text-white/90 break-words`}>{name}</span>
+      </span>
     </div>
   );
 }

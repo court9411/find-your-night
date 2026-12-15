@@ -9,6 +9,7 @@ import { VENUE_CATEGORY_OPTIONS, PRICE_LEVEL_OPTIONS } from "@/lib/venueSubmissi
 import { VALID_VIBE_TAGS } from "@/components/EventReviewForm";
 import PlaceAutocompleteInput, { PlaceDetails } from "@/components/PlaceAutocompleteInput";
 import PicksLink from "@/components/PicksLink";
+import { track } from "@/lib/analytics";
 
 interface FormState {
   name: string;
@@ -115,6 +116,7 @@ export default function SubmitVenuePage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Submission failed");
 
+      track("venue_submitted");
       setStage("success");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to submit venue");

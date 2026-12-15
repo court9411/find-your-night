@@ -5,6 +5,7 @@ import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { logAction } from "@/lib/track-action";
 import { getAnonId } from "@/lib/anon";
+import { track } from "@/lib/analytics";
 
 interface UseSaveToggleParams {
   /** The id this specific save/unsave targets — event id or venue place_id. */
@@ -72,6 +73,7 @@ export function useSaveToggle({ itemId, isSaved, save, unsave, scoringTargetType
       } else {
         await unsave();
       }
+      track(next ? "item_saved" : "item_unsaved", { item_type: scoringTargetType, item_id: scoringTargetId ?? itemId });
     } catch (err) {
       // Surfaced, not swallowed — a failed save reverting silently with no
       // trace is exactly what made this class of bug hard to pin down.

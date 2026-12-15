@@ -10,6 +10,7 @@ import Toast from "@/components/ui/Toast";
 import { Plan, PlanResult, PlanStop } from "@/lib/planBuilder";
 import { logAction } from "@/lib/track-action";
 import { getAnonId } from "@/lib/anon";
+import { track } from "@/lib/analytics";
 import { seedPickerAffinity } from "@/lib/pickerAffinity";
 
 interface Props {
@@ -104,6 +105,7 @@ export default function PlanResults({ result, userId, shuffling, noLocation, onS
     const venueIds = plan.stops.filter((s) => s.kind === "venue").map((s) => s.id);
     // Sharing a plan is a strong "yes" — teach the ranking what they liked.
     seedPickerAffinity({ userId, anonId: getAnonId(), likedVenueIds: venueIds });
+    track("plan_shared", { plan: plan.kind, method: typeof navigator.share === "function" ? "native" : "clipboard" });
     if (navigator.share) {
       try {
         await navigator.share({ title: `${plan.title} — Find Your Night`, text, url });

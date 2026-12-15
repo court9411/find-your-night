@@ -11,6 +11,7 @@ import { useInView } from "@/lib/useInView";
 import CrowdPill from "@/components/ui/CrowdPill";
 import Tag from "@/components/ui/Tag";
 import FallbackImage from "@/components/ui/FallbackImage";
+import { track } from "@/lib/analytics";
 
 interface Props {
   item: HappeningItem;
@@ -51,9 +52,10 @@ export default function HappeningCard({ item, userId, userCoords, showCrowd = fa
     <div ref={ref} className="flex-none w-56 snap-start">
       <Link
         href={href}
-        onClick={() =>
-          logAction({ userId, anonId: getAnonId(), targetType: item.kind, targetId: item.id, actionType: "clicked" })
-        }
+        onClick={() => {
+          logAction({ userId, anonId: getAnonId(), targetType: item.kind, targetId: item.id, actionType: "clicked" });
+          track("card_tapped", { kind: item.kind, id: item.id, section: showCrowd ? "live_now" : "happening" });
+        }}
         className="block rounded-card bg-surface border border-line overflow-hidden active:scale-[0.98] transition-transform"
       >
         <div className="relative w-full h-36 bg-surface-2">

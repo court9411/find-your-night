@@ -8,6 +8,25 @@ export interface LocationCoords {
   accuracy: number | null;
 }
 
+export type LocationPermission = "granted" | "denied" | "prompt" | "unknown";
+
+/**
+ * Has the user already answered the system location prompt? Lets callers
+ * explain why we want location *before* the system dialog appears, and skip
+ * that explainer for people who already said yes. "unknown" = the browser
+ * can't tell us (older Safari) — treat it like "prompt".
+ */
+export async function getLocationPermission(): Promise<LocationPermission> {
+  if (typeof navigator === "undefined" || !navigator.geolocation) return "denied";
+  try {
+    if (!navigator.permissions?.query) return "unknown";
+    const status = await navigator.permissions.query({ name: "geolocation" as PermissionName });
+    return status.state as LocationPermission;
+  } catch {
+    return "unknown";
+  }
+}
+
 /**
  * Wraps navigator.geolocation.getCurrentPosition behind a single hook, per
  * CLAUDE.md's native-wrap guardrails — this is the one file that swaps to

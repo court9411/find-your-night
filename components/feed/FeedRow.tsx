@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { logAction } from "@/lib/track-action";
+import { track } from "@/lib/analytics";
 import { getAnonId } from "@/lib/anon";
 import { useInView } from "@/lib/useInView";
 import SaveButton from "@/components/SaveButton";
@@ -34,6 +35,9 @@ interface Props {
   onClick?: () => void;
   /** Long-press "Not interested" confirmed — parent drops the row. */
   onHide?: () => void;
+  /** Analytics context — which feed section, and the row's position in it. */
+  section?: string;
+  position?: number;
 }
 
 /**
@@ -43,7 +47,7 @@ interface Props {
  * Missing fields are omitted, never blanked. Broken/missing images fall
  * back to the designed name tile (components/ui/FallbackImage).
  */
-export default function FeedRow({ row, userId, onClick, onHide }: Props) {
+export default function FeedRow({ row, userId, onClick, onHide, section, position }: Props) {
   const { ref, inView } = useInView<HTMLLIElement>();
 
   useEffect(() => {
@@ -55,6 +59,7 @@ export default function FeedRow({ row, userId, onClick, onHide }: Props) {
 
   function handleClick() {
     logAction({ userId, anonId: getAnonId(), targetType: row.kind, targetId: row.id, actionType: "clicked" });
+    track("card_tapped", { kind: row.kind, id: row.id, section, position });
     onClick?.();
   }
 

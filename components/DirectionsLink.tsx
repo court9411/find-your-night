@@ -22,7 +22,7 @@ export default function DirectionsLink({
   lat,
   lng,
   userId,
-  className = "flex items-start gap-2 text-sm text-accent underline underline-offset-4",
+  className = "flex items-center gap-2 min-h-11 text-left text-sm text-foreground underline underline-offset-4",
 }: Props) {
   const [sheetOpen, setSheetOpen] = useState(false);
 

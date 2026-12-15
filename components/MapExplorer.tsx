@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, MapPin, X } from "lucide-react";
 import { readCachedCoords, GEO_COORDS_KEY } from "@/lib/geoStorage";
 import { NearbyVenue, SelectedVenue, VenuePin } from "@/lib/checkin";
-import { useLocation } from "@/lib/useLocation";
+import { useLocation, getLocationPermission } from "@/lib/useLocation";
+import { track } from "@/lib/analytics";
 import { Coords, haversineMiles } from "@/lib/geo";
 import {
   MAP_FILTERS,
@@ -33,7 +34,8 @@ type Sheet =
   | { name: "info"; venue: SelectedVenue }
   | { name: "checkin"; venue: SelectedVenue };
 
-type LocationStatus = "pending" | "granted" | "denied";
+/** "ask" = not answered yet — show the explainer card before any system prompt. */
+type LocationStatus = "pending" | "granted" | "denied" | "ask";
 
 const PINS_REFRESH_MS = 60_000;
 
@@ -66,18 +68,24 @@ export default function MapExplorer() {
   const userMovedMap = useRef(false);
   const location = useLocation();
 
+  const [pinsState, setPinsState] = useState<"loading" | "ok" | "error">("loading");
+
   function loadPins() {
     return fetch("/api/venues/pins")
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
       .then((data) => {
-        if (data) setVenues(data.venues ?? []);
+        setVenues(data.venues ?? []);
+        setPinsState("ok");
       })
-      .catch(() => {});
+      // A failed background refresh keeps the pins we have; only an empty
+      // map shows the error.
+      .catch(() => setPinsState((s) => (s === "ok" ? s : "error")));
   }
 
   // Pins on mount, then every minute so crowd colors and "12m ago" stay
   // honest while the map is open (reports age out at 90 min).
   useEffect(() => {
+    track("map_opened");
     loadPins();
     const t = setInterval(loadPins, PINS_REFRESH_MS);
     return () => clearInterval(t);
@@ -106,7 +114,18 @@ export default function MapExplorer() {
   }
 
   useEffect(() => {
-    requestLocation();
+    let cancelled = false;
+    getLocationPermission().then((state) => {
+      if (cancelled) return;
+      if (state === "granted") requestLocation();
+      else if (state === "denied") {
+        setLocationStatus("denied");
+        setLocationMessage("denied");
+      } else setLocationStatus("ask");
+    });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -131,7 +150,8 @@ export default function MapExplorer() {
     loadPins();
   }
 
-  function openVenue(venue: VenuePin) {
+  function openVenue(venue: VenuePin, source: "pin" | "list" = "pin") {
+    track("map_pin_tapped", { venue_id: venue.id, source, crowd_level: venue.crowdLevel ?? null });
     setFocusCoords({ lat: venue.lat, lng: venue.lng });
     setSheet({ name: "info", venue: { id: venue.id, name: venue.name, neighborhood: venue.neighborhood } });
   }
@@ -144,7 +164,7 @@ export default function MapExplorer() {
     [venues, filter, distanceFrom]
   );
 
-  const showLocationPrompt = locationStatus === "denied" && !promptDismissed;
+  const showLocationPrompt = (locationStatus === "denied" || locationStatus === "ask") && !promptDismissed;
 
   return (
     <div className="absolute inset-0">
@@ -185,7 +205,12 @@ export default function MapExplorer() {
           aria-label="Filter spots"
         >
           {MAP_FILTERS.map((f) => (
-            <Chip key={f.value} active={filter === f.value} onClick={() => setFilter(f.value)} className="shrink-0">
+            <Chip key={f.value} active={filter === f.value} onClick={() => {
+                if (f.value !== filter) track("map_filter_changed", { from: filter, to: f.value });
+                setFilter(f.value);
+              }}
+              className="shrink-0"
+            >
               {f.label}
             </Chip>
           ))}
@@ -193,21 +218,26 @@ export default function MapExplorer() {
 
         {showLocationPrompt && (
           <div className="mx-gutter mt-3 flex items-start gap-3 rounded-card bg-surface/95 border border-line p-3 pointer-events-auto backdrop-blur-md">
-            <MapPin size={18} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+            <MapPin size={18} className="mt-0.5 shrink-0 text-foreground" aria-hidden />
             <div className="flex-1 min-w-0">
               <p className="text-[14px] font-semibold">Turn on location to see what&apos;s near you</p>
               <p className="mt-0.5 text-meta text-muted">
-                {locationMessage?.includes("denied")
+                {locationStatus === "denied" && locationMessage?.includes("denied")
                   ? "It's blocked right now — allow location for this site in your browser settings."
-                  : "We use it to sort spots by distance and to match you to the spot you're at when you check in. It's never shown to anyone."}
+                  : "We use it to sort spots by distance and to confirm you're really there when you check in. It's never shown to anyone."}
               </p>
-              <button
-                type="button"
-                onClick={requestLocation}
-                className="mt-2 h-9 px-4 rounded-full bg-accent text-black text-[13px] font-bold active:scale-95 transition-transform"
-              >
-                Turn on location
-              </button>
+              {!(locationStatus === "denied" && locationMessage?.includes("denied")) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    track("location_primer_accepted", { where: "map" });
+                    requestLocation();
+                  }}
+                  className="mt-2 h-11 px-4 rounded-full bg-accent text-black text-[14px] font-bold active:scale-95 transition-transform"
+                >
+                  Turn on location
+                </button>
+              )}
             </div>
             <button
               type="button"
@@ -221,8 +251,16 @@ export default function MapExplorer() {
         )}
 
         {mapError && (
-          <div className="mx-gutter mt-3 rounded-card bg-red-900/80 border border-red-500/40 px-4 py-3 pointer-events-auto">
-            <p className="text-red-200 text-xs">{mapError}</p>
+          <div role="alert" className="mx-gutter mt-3 rounded-card bg-surface/95 border border-crowd-packed/40 p-3 pointer-events-auto backdrop-blur-md">
+            <p className="text-[14px] font-semibold text-foreground">The map didn&apos;t load</p>
+            <p className="mt-0.5 text-meta text-muted">The list below still works. {mapError}</p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-2 h-11 px-4 rounded-full border border-line text-[14px] font-semibold text-foreground active:scale-95 transition-transform"
+            >
+              Reload
+            </button>
           </div>
         )}
       </div>
@@ -230,7 +268,39 @@ export default function MapExplorer() {
       <NearbySheet
         rows={rows}
         showDistance={!!userLocation && nearCincinnati(userLocation)}
-        onSelect={openVenue}
+        onSelect={(pin) => openVenue(pin, "list")}
+        empty={
+          pinsState === "loading" ? (
+            <p className="px-gutter py-3 text-meta text-muted">Loading spots…</p>
+          ) : pinsState === "error" ? (
+            <div className="px-gutter py-3">
+              <p className="text-meta text-muted">Couldn&apos;t load spots.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setPinsState("loading");
+                  loadPins();
+                }}
+                className="mt-1 h-11 text-[14px] font-semibold text-foreground underline underline-offset-4"
+              >
+                Try again
+              </button>
+            </div>
+          ) : filter !== "all" ? (
+            <div className="px-gutter py-3">
+              <p className="text-meta text-muted">Nothing matches this filter around here.</p>
+              <button
+                type="button"
+                onClick={() => setFilter("all")}
+                className="mt-1 h-11 text-[14px] font-semibold text-foreground underline underline-offset-4"
+              >
+                Show all spots
+              </button>
+            </div>
+          ) : (
+            <p className="px-gutter py-3 text-meta text-muted">No spots in this area yet. Try moving the map.</p>
+          )
+        }
         onPeekChange={setPeekPx}
         header={
           <NearbyCheckInCard

@@ -19,7 +19,25 @@ type EventName =
   | "visit_prompt_declined"
   | "visit_survey_started"
   | "visit_survey_abandoned"
-  | "visit_survey_completed";
+  | "visit_survey_completed"
+  // Redesign launch set (Task 11)
+  | "app_opened"
+  | "time_window_changed"
+  | "card_tapped"
+  | "item_saved"
+  | "item_unsaved"
+  | "map_opened"
+  | "map_filter_changed"
+  | "map_pin_tapped"
+  | "checkin_started"
+  | "checkin_completed"
+  | "picker_completed"
+  | "plan_shuffled"
+  | "plan_shared"
+  | "venue_submitted"
+  | "location_primer_shown"
+  | "location_primer_accepted"
+  | "location_primer_declined";
 
 export function track(event: EventName, properties?: Record<string, unknown>) {
   if (typeof window === "undefined") return;

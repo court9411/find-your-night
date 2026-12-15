@@ -55,6 +55,13 @@ export default function MapView({
 
   useEffect(() => {
     let cancelled = false;
+    // Google calls this global when the API key is rejected (bad referrer,
+    // billing off) — otherwise the user only sees Google's own grey error.
+    const w = window as unknown as { gm_authFailure?: () => void };
+    w.gm_authFailure = () => {
+      console.error("Google Maps rejected the API key (gm_authFailure).");
+      if (!cancelled) onLoadError("Check your connection and try again in a minute.");
+    };
     loadGoogleMaps()
       .then((g) => {
         if (cancelled || !containerRef.current) return;
@@ -78,12 +85,12 @@ export default function MapView({
       })
       .catch((err) => {
         console.error("Failed to load Google Maps:", err);
-        onLoadError(
-          "The map couldn't load. The Google Maps JavaScript API may not be enabled for this project's API key in Google Cloud Console."
-        );
+        // Developer detail stays in the console; users get a next step.
+        onLoadError("Check your connection and try again in a minute.");
       });
     return () => {
       cancelled = true;
+      w.gm_authFailure = undefined;
       layerRef.current?.destroy();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { readCachedCoords, GEO_COORDS_KEY, GEO_DENIED_KEY } from "@/lib/geoStorage";
 import { useLocation } from "@/lib/useLocation";
 import { getAnonId } from "@/lib/anon";
+import { track } from "@/lib/analytics";
 import { createClient } from "@/lib/supabase/client";
 import { Coords } from "@/lib/geo";
 import { PlanBudget, PlanGroup, PlanMode, PlanResult } from "@/lib/planBuilder";
@@ -227,8 +228,10 @@ export default function PlanMyNight() {
     try {
       const here = await resolveOrigin();
       setOrigin(here);
-      setResult(await fetchPlans({ origin: here, seed: 1, avoidIds: [] }));
+      const data = await fetchPlans({ origin: here, seed: 1, avoidIds: [] });
+      setResult(data);
       setStep("results");
+      track("picker_completed", { mode, group, budget, plans: data.plans.length, ladder_step: data.step, has_location: !!here });
     } catch (err) {
       console.error("Plan My Night failed:", err);
       setStep("error");
@@ -241,6 +244,7 @@ export default function PlanMyNight() {
     try {
       const avoidIds = result.plans.flatMap((p) => p.stops.map((s) => s.id));
       setResult(await fetchPlans({ origin, seed: Date.now() % 1_000_000_007, avoidIds }));
+      track("plan_shuffled", { mode, group, budget });
     } catch (err) {
       // Keep the current plans rather than blanking the screen.
       console.error("Shuffle failed:", err);

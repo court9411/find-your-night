@@ -101,11 +101,11 @@ function VenueDetailScreenBody({
     <main className="flex flex-col min-h-screen pb-12">
       {/* Back + counter */}
       <div className="flex items-center justify-between px-5 pt-12 pb-4">
-        <button onClick={onBack} className="flex items-center gap-1 text-muted text-sm active:opacity-70">
+        <button onClick={onBack} className="-ml-2 flex items-center gap-1 h-11 px-2 text-muted text-sm active:opacity-70">
           <span aria-hidden>←</span>
           <span>Back</span>
         </button>
-        {positionLabel && <span className="text-xs text-muted/60 font-medium">{positionLabel}</span>}
+        {positionLabel && <span className="text-xs text-muted font-medium">{positionLabel}</span>}
       </div>
 
       {/* Hero — normal scroll, no sticky/shrinking behavior */}

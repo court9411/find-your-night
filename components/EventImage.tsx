@@ -34,6 +34,7 @@ export default function EventImage({ src, alt, className, fallbackClassName = "a
         onLoadError={() => setFailedSrc(src ?? null)}
         onClick={zoomable ? () => setOpen(true) : undefined}
         role={zoomable ? "button" : undefined}
+        aria-label={zoomable ? `View flyer for ${alt}` : undefined}
         tabIndex={zoomable ? 0 : undefined}
         onKeyDown={(e) => {
           if (zoomable && (e.key === "Enter" || e.key === " ")) setOpen(true);
@@ -48,7 +49,7 @@ export default function EventImage({ src, alt, className, fallbackClassName = "a
           <button
             onClick={() => setOpen(false)}
             aria-label="Close"
-            className="absolute top-4 right-4 text-white text-3xl leading-none w-10 h-10 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20"
+            className="absolute top-[max(16px,env(safe-area-inset-top))] right-4 text-white text-3xl leading-none w-11 h-11 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20"
           >
             ×
           </button>

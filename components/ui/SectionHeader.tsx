@@ -16,7 +16,7 @@ export default function SectionHeader({ title, seeMoreHref, seeMoreLabel = "See 
       {seeMoreHref && (
         <Link
           href={seeMoreHref}
-          className="shrink-0 -my-3 py-3 text-meta font-semibold text-accent active:opacity-70"
+          className="shrink-0 -my-3 py-3 min-h-11 inline-flex items-center text-meta font-semibold text-accent active:opacity-70"
         >
           {seeMoreLabel} →
         </Link>

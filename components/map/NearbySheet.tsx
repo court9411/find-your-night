@@ -20,6 +20,8 @@ interface Props {
   /** Optional card pinned above the list (the check-in prompt) — always
    * inside the collapsed peek, never scrolled away or under the nav. */
   header?: ReactNode;
+  /** Shown in place of the list when there are no rows (loading / error / filtered out). */
+  empty?: ReactNode;
   /** Reports the collapsed height so the map can end where the sheet starts. */
   onPeekChange?: (px: number) => void;
 }
@@ -29,7 +31,7 @@ interface Props {
  * handle drags (or taps) between a peek and ~60% of the screen. Lists
  * nearby spots — live reports first, then nearest.
  */
-export default function NearbySheet({ rows, showDistance, onSelect, header, onPeekChange }: Props) {
+export default function NearbySheet({ rows, showDistance, onSelect, header, empty, onPeekChange }: Props) {
   const [expanded, setExpanded] = useState(false);
   const topRef = useRef<HTMLDivElement>(null);
   const [peek, setPeek] = useState(SHEET_PEEK_PX);
@@ -112,6 +114,7 @@ export default function NearbySheet({ rows, showDistance, onSelect, header, onPe
       </div>
 
       <div className={`flex-1 min-h-0 ${expanded ? "overflow-y-auto" : "overflow-hidden"} overscroll-contain`}>
+        {rows.length === 0 && empty}
         <ul className="flex flex-col pb-4">
           {rows.map(({ pin, distanceMi }) => {
             const level = liveLevel(pin);
