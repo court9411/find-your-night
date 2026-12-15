@@ -27,12 +27,17 @@ describe("formatEventWhen", () => {
     const sat = getEventInstants({ date: "2026-12-19", start_time: "9:00 PM", end_time: null });
     expect(formatEventWhen(sat.start, sat.end, "2026-12-19", now)).toBe("Sat 9 PM");
     const later = getEventInstants({ date: "2027-01-16", start_time: "7:30 PM", end_time: null });
-    expect(formatEventWhen(later.start, later.end, "2027-01-16", now)).toBe("Sat, Jan 16 7:30 PM");
+    expect(formatEventWhen(later.start, later.end, "2027-01-16", now)).toBe("Sat Jan 16 7:30 PM");
   });
 
   it("says on now while it's running", () => {
     const { start, end } = getEventInstants({ date: "2026-12-14", start_time: "5:00 PM", end_time: "11:00 PM" });
     expect(formatEventWhen(start, end, "2026-12-14", now)).toBe("On now · till 11 PM");
+  });
+
+  it("says started, not a past time, for an old event with no end", () => {
+    const { start, end } = getEventInstants({ date: "2026-12-14", start_time: "2:00 PM", end_time: null });
+    expect(formatEventWhen(start, end, "2026-12-14", now)).toBe("Started 2 PM");
   });
 
   it("falls back to a day-only label when the start time is unknown", () => {
@@ -106,6 +111,6 @@ describe("Task 5 data rules", () => {
     const now = est("2026-12-14", 18);
     expect(formatEventDateLine("2026-12-15", "6:00 PM", null, now)).toBe("Tomorrow 6 PM");
     expect(formatEventDateLine("2026-12-14", "Doors at 9ish", null, now)).toBe("Tonight · Doors at 9ish");
-    expect(formatEventDateLine("2026-12-10", null, null, now)).toBe("Thu, Dec 10");
+    expect(formatEventDateLine("2026-12-10", null, null, now)).toBe("Thu Dec 10");
   });
 });

@@ -68,6 +68,11 @@ const MONTH_DAY_FMT = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
 });
 
+/** "Sat Jul 17" — the house style has no comma. */
+function formatMonthDay(date: Date): string {
+  return MONTH_DAY_FMT.format(date).replace(",", "");
+}
+
 /** "8 PM" / "8:30 PM" — drops ":00". */
 export function formatClock(date: Date): string {
   return TIME_FMT.format(date).replace(":00", "");
@@ -102,11 +107,11 @@ export function formatRelativeDay(dateStr: string, now: Date = new Date()): stri
 function relativeDayFor(day: string, instant: Date, now: Date): string {
   const today = getTonightDateString(now);
   // Past days get a full date — a bare weekday would read as upcoming.
-  if (day < today) return MONTH_DAY_FMT.format(instant);
+  if (day < today) return formatMonthDay(instant);
   if (day === today) return "Tonight";
   if (day === addDaysToDateString(today, 1)) return "Tomorrow";
   if (day <= addDaysToDateString(today, 6)) return WEEKDAY_FMT.format(instant);
-  return MONTH_DAY_FMT.format(instant);
+  return formatMonthDay(instant);
 }
 
 /**
@@ -119,6 +124,9 @@ export function formatEventWhen(start: Date | null, end: Date | null, dateStr: s
   if (start.getTime() <= now.getTime() && now.getTime() < effectiveEnd.getTime()) {
     return end ? `On now · till ${formatClock(end)}` : "On now";
   }
+  // Started a while ago with no known end (the feed keeps these until the
+  // 4am rollover) — "Tonight 4 PM" at 11 PM would read as upcoming.
+  if (!end && start.getTime() <= now.getTime()) return `Started ${formatClock(start)}`;
   const base = formatRelativeStart(start, now);
   return end ? `${base}–${formatClock(end)}` : base;
 }

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Venue, FeaturedVenueEvent } from "@/lib/types";
-import { formatCincyTime } from "@/lib/cincyDate";
+import { getTonightDateString } from "@/lib/cincyDate";
+import { formatEventWhen } from "@/lib/happening";
 import { formatMatchReason } from "@/lib/matchReason";
 import { useSaveEvent } from "@/lib/useSaveEvent";
 import { useSaveVenue } from "@/lib/useSaveVenue";
@@ -82,6 +83,15 @@ function VenueDetailScreenBody({
 
   const tags = event ? event.tags : venue.tags;
   const matchReason = formatMatchReason(venue);
+  // The featured event is the venue's *next* one — it may not be tonight.
+  const eventStart = event ? new Date(event.startDt) : null;
+  const eventIsTonight = !!eventStart && getTonightDateString(eventStart) === getTonightDateString();
+  const eventWhen =
+    event && eventStart
+      ? // endDt is often a DB-filled default (get_venue_live_events), not a
+        // real stated end — show the start only so we never invent "–2 AM".
+        formatEventWhen(eventStart, null, getTonightDateString(eventStart))
+      : null;
   // Keyed by URL so swiping to another venue resets it. Hides the photo
   // credit when the (expiring) Google photo falls back to the name tile.
   const [failedHeroUrl, setFailedHeroUrl] = useState<string | null>(null);
@@ -174,12 +184,14 @@ function VenueDetailScreenBody({
 
           {event ? (
             <div className="flex items-center gap-1.5 mb-1.5">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-accent" />
-              </span>
-              <span className="text-[11px] font-bold uppercase tracking-widest text-accent">
-                Tonight · {formatCincyTime(event.startDt)}
+              {eventIsTonight && (
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-accent" />
+                </span>
+              )}
+              <span className={`text-[11px] font-bold uppercase tracking-widest ${eventIsTonight ? "text-accent" : "text-muted"}`}>
+                {eventWhen}
               </span>
             </div>
           ) : (
