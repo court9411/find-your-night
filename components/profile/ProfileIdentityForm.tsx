@@ -79,15 +79,15 @@ export default function ProfileIdentityForm({
   const subtitle =
     context === "onboarding"
       ? "This shows up on check-ins and helps people recognize you."
-      : "Show up on check-ins with a name and photo.";
+      : "Shows on your check-ins. Tap the circle to add a photo.";
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4 rounded-2xl border border-card-border bg-white/[0.04] p-4">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4">
       <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-full border border-card-border bg-accent/20 text-sm font-display font-bold text-accent"
+          className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-full border border-line bg-surface-2 text-sm font-bold text-foreground"
         >
           {avatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -117,7 +117,7 @@ export default function ProfileIdentityForm({
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
           placeholder="Scout"
-          className="w-full rounded-xl border border-card-border bg-white/[0.06] px-3 py-3 text-sm text-white placeholder:text-muted/60 focus:outline-none focus:border-accent"
+          className="w-full h-12 rounded-thumb border border-line bg-background px-3 text-[16px] text-foreground placeholder:text-muted/60 focus:outline-none focus:border-foreground/40"
         />
       </label>
 
@@ -127,9 +127,9 @@ export default function ProfileIdentityForm({
         <button
           type="submit"
           disabled={loading || !userId}
-          className="rounded-2xl bg-accent px-4 py-3 text-sm font-semibold text-black disabled:opacity-60"
+          className="h-12 rounded-full bg-accent px-4 text-[15px] font-bold text-black disabled:opacity-60"
         >
-          {loading ? "Saving…" : saved ? "Saved" : context === "onboarding" ? "Continue" : "Save identity"}
+          {loading ? "Saving…" : saved ? "Saved" : context === "onboarding" ? "Continue" : "Save"}
         </button>
         {context === "onboarding" && onSkip && (
           <button type="button" onClick={onSkip} className="text-sm text-muted">
