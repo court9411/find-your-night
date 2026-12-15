@@ -10,6 +10,8 @@ export interface ScoutTierProgress {
 
 export interface ScoutStats {
   checkinCount: number;
+  /** Derived — see lib/checkinPoints. */
+  points?: number;
   tier: string;
   progress: ScoutTierProgress | null;
 }

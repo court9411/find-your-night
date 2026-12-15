@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { storeVisitPhoto } from "@/lib/visitPhotoStorage";
 import { haversineMeters } from "@/lib/geo";
 import { CROWD_LEVEL_OPTIONS, CrowdLevel } from "@/lib/checkin";
+import { CHECKIN_POINTS, tonightStartInstant } from "@/lib/checkinPoints";
 
 // Mirrors the RLS policy on venue_checkins (75m proximity, 20min rate
 // limit per venue) so we can surface a specific, friendly error instead of
@@ -80,6 +81,18 @@ export async function POST(request: Request) {
     );
   }
 
+  // Points: first check-in at this venue tonight (see lib/checkinPoints).
+  // Checked before insert; the insert itself is still RLS-gated.
+  const { data: earlierTonight } = await supabaseAdmin
+    .from("venue_checkins")
+    .select("id")
+    .eq("user_id", user.id)
+    .eq("venue_id", body.venueId)
+    .gte("created_at", tonightStartInstant().toISOString())
+    .limit(1)
+    .maybeSingle();
+  const pointsAwarded = earlierTonight ? 0 : CHECKIN_POINTS;
+
   let photoUrl: string | null = null;
   if (body.photo) {
     photoUrl = await storeVisitPhoto(body.photo.base64, body.photo.mimeType);
@@ -110,5 +123,5 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, pointsAwarded, crowdLevel: body.crowdLevel ?? null });
 }

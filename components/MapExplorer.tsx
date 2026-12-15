@@ -21,16 +21,17 @@ import Chip from "@/components/ui/Chip";
 import CheckInVenuePicker from "@/components/CheckInVenuePicker";
 import CheckInConfirmVenue from "@/components/CheckInConfirmVenue";
 import MapVenueDetailSheet from "@/components/MapVenueDetailSheet";
-import CheckInForm from "@/components/CheckInForm";
-import CheckInSuccess from "@/components/CheckInSuccess";
+import CheckInSheet from "@/components/checkin/CheckInSheet";
+import NearbyCheckInCard from "@/components/checkin/NearbyCheckInCard";
+import Toast from "@/components/ui/Toast";
+import { CheckinPosted } from "@/lib/checkinPrompt";
 
 type Sheet =
   | { name: "closed" }
   | { name: "picker" }
   | { name: "confirm"; venue: NearbyVenue }
   | { name: "info"; venue: SelectedVenue }
-  | { name: "checkin"; venue: SelectedVenue }
-  | { name: "success"; venue: SelectedVenue };
+  | { name: "checkin"; venue: SelectedVenue };
 
 type LocationStatus = "pending" | "granted" | "denied";
 
@@ -59,7 +60,9 @@ export default function MapExplorer() {
   const [promptDismissed, setPromptDismissed] = useState(false);
   const [sheet, setSheet] = useState<Sheet>({ name: "closed" });
   const [mapError, setMapError] = useState<string | null>(null);
-  const [proactiveVenue, setProactiveVenue] = useState<NearbyVenue | null>(null);
+  const [peekPx, setPeekPx] = useState(SHEET_PEEK_PX);
+  const [toast, setToast] = useState<string | null>(null);
+  const [promptRefresh, setPromptRefresh] = useState(0);
   const userMovedMap = useRef(false);
   const location = useLocation();
 
@@ -95,13 +98,6 @@ export default function MapExplorer() {
         // Center on the user unless they've already moved the map, or
         // they're far from Cincinnati (nothing to see there yet).
         if (!userMovedMap.current && nearCincinnati(here)) setFocusCoords(here);
-        // Best-effort "you're already at a venue" check — silent on failure.
-        fetch(`/api/venues/nearby?lat=${here.lat}&lng=${here.lng}`)
-          .then((res) => (res.ok ? res.json() : null))
-          .then((data) => {
-            if (data?.venue) setProactiveVenue(data.venue);
-          })
-          .catch(() => {});
       })
       .catch((err: Error) => {
         setLocationStatus("denied");
@@ -117,6 +113,22 @@ export default function MapExplorer() {
   function focusOnVenueId(id: string) {
     const pin = venues.find((v) => v.id === id);
     if (pin) setFocusCoords({ lat: pin.lat, lng: pin.lng });
+  }
+
+  // Posted: recolor the pin right away (optimistic), then re-read the
+  // real data; flip the prompt card to "You reported: …"; confirm.
+  function handlePosted(result: CheckinPosted) {
+    setVenues((prev) =>
+      prev.map((v) =>
+        v.id === result.venueId
+          ? { ...v, crowdLevel: result.crowdLevel, minutesAgo: 0, coverAmount: result.coverAmount, musicTags: result.musicTags }
+          : v
+      )
+    );
+    setSheet({ name: "closed" });
+    setPromptRefresh((n) => n + 1);
+    setToast(result.pointsAwarded > 0 ? `Check-in posted · +${result.pointsAwarded} pts` : "Report updated");
+    loadPins();
   }
 
   function openVenue(venue: VenuePin) {
@@ -137,7 +149,7 @@ export default function MapExplorer() {
   return (
     <div className="absolute inset-0">
       {/* Map ends at the sheet's peek so Google's logo/credits stay visible. */}
-      <div className="absolute left-0 right-0 top-0" style={{ bottom: SHEET_PEEK_PX }}>
+      <div className="absolute left-0 right-0 top-0" style={{ bottom: peekPx }}>
         <MapView
           venues={venues}
           center={center}
@@ -219,34 +231,14 @@ export default function MapExplorer() {
         rows={rows}
         showDistance={!!userLocation && nearCincinnati(userLocation)}
         onSelect={openVenue}
+        onPeekChange={setPeekPx}
         header={
-          proactiveVenue ? (
-            <div className="mx-gutter mb-2 flex items-center gap-3 rounded-card bg-accent/10 border border-accent/30 p-3">
-              <MapPin size={18} className="shrink-0 text-accent" aria-hidden />
-              <p className="flex-1 min-w-0 text-[14px] leading-snug">
-                You&apos;re at <span className="font-bold">{proactiveVenue.name}</span>. Be the first to report it?
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  focusOnVenueId(proactiveVenue.id);
-                  setSheet({ name: "confirm", venue: proactiveVenue });
-                  setProactiveVenue(null);
-                }}
-                className="shrink-0 h-9 px-3 rounded-full bg-accent text-black text-[13px] font-bold"
-              >
-                Check in
-              </button>
-              <button
-                type="button"
-                onClick={() => setProactiveVenue(null)}
-                aria-label="Not now"
-                className="-m-2 w-11 h-11 flex items-center justify-center text-muted shrink-0"
-              >
-                <X size={16} aria-hidden />
-              </button>
-            </div>
-          ) : null
+          <NearbyCheckInCard
+            coords={userLocation}
+            refreshKey={promptRefresh}
+            onCheckIn={(venue) => setSheet({ name: "checkin", venue })}
+            className="mx-gutter mb-2"
+          />
         }
       />
 
@@ -284,27 +276,10 @@ export default function MapExplorer() {
       )}
 
       {sheet.name === "checkin" && (
-        <SheetOverlay title="Check In" onClose={() => setSheet({ name: "closed" })}>
-          <CheckInForm
-            venue={sheet.venue}
-            onBack={() => setSheet({ name: "info", venue: sheet.venue })}
-            onSubmitted={() => {
-              loadPins();
-              setSheet({ name: "success", venue: sheet.venue });
-            }}
-          />
-        </SheetOverlay>
+        <CheckInSheet venue={sheet.venue} onClose={() => setSheet({ name: "closed" })} onPosted={handlePosted} />
       )}
 
-      {sheet.name === "success" && (
-        <SheetOverlay title="Check In" onClose={() => setSheet({ name: "closed" })}>
-          <CheckInSuccess
-            venue={sheet.venue}
-            onRefresh={() => setSheet({ name: "checkin", venue: sheet.venue })}
-            onDone={() => setSheet({ name: "closed" })}
-          />
-        </SheetOverlay>
-      )}
+      <Toast message={toast} onDone={() => setToast(null)} />
     </div>
   );
 }

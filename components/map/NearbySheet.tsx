@@ -1,12 +1,14 @@
 "use client";
 
-import { ReactNode, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { formatMiles } from "@/lib/feedFormat";
 import { NearbyPin, liveLevel, pinMetaLine } from "@/lib/mapPins";
 import { VenuePin, crowdLevelPinColor } from "@/lib/checkin";
 
-/** Collapsed height — the map ends here so Google's logo/credits stay visible. */
+/** Collapsed height without a header card — the map ends at the peek so
+ * Google's logo/credits stay visible. */
 export const SHEET_PEEK_PX = 132;
+const ROW_PX = 56;
 const EXPANDED_VH = 62;
 const DRAG_THRESHOLD_PX = 40;
 
@@ -15,8 +17,11 @@ interface Props {
   /** Show distances only when measured from a real device fix. */
   showDistance: boolean;
   onSelect: (pin: VenuePin) => void;
-  /** Optional card above the list (e.g. "You're at X — check in?"). */
+  /** Optional card pinned above the list (the check-in prompt) — always
+   * inside the collapsed peek, never scrolled away or under the nav. */
   header?: ReactNode;
+  /** Reports the collapsed height so the map can end where the sheet starts. */
+  onPeekChange?: (px: number) => void;
 }
 
 /**
@@ -24,8 +29,26 @@ interface Props {
  * handle drags (or taps) between a peek and ~60% of the screen. Lists
  * nearby spots — live reports first, then nearest.
  */
-export default function NearbySheet({ rows, showDistance, onSelect, header }: Props) {
+export default function NearbySheet({ rows, showDistance, onSelect, header, onPeekChange }: Props) {
   const [expanded, setExpanded] = useState(false);
+  const topRef = useRef<HTMLDivElement>(null);
+  const [peek, setPeek] = useState(SHEET_PEEK_PX);
+
+  // Peek = handle/title + header card + one list row.
+  useEffect(() => {
+    const el = topRef.current;
+    if (!el) return;
+    const measure = () => {
+      const next = Math.max(SHEET_PEEK_PX, Math.round(el.getBoundingClientRect().height) + ROW_PX);
+      setPeek(next);
+      onPeekChange?.(next);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [dragDy, setDragDy] = useState<number | null>(null);
   const startY = useRef<number | null>(null);
   const liveCount = rows.filter((r) => liveLevel(r.pin)).length;
@@ -48,7 +71,7 @@ export default function NearbySheet({ rows, showDistance, onSelect, header }: Pr
     setDragDy(null);
   }
 
-  const baseHeight = expanded ? `${EXPANDED_VH}dvh` : `${SHEET_PEEK_PX}px`;
+  const baseHeight = expanded ? `max(${EXPANDED_VH}dvh, ${peek + ROW_PX * 2}px)` : `${peek}px`;
   const height = dragDy != null ? `calc(${baseHeight} - ${dragDy}px)` : baseHeight;
 
   return (
@@ -58,10 +81,11 @@ export default function NearbySheet({ rows, showDistance, onSelect, header }: Pr
       style={{
         height,
         maxHeight: `calc(100% - 64px)`,
-        minHeight: `${SHEET_PEEK_PX}px`,
+        minHeight: `${peek}px`,
         transition: dragDy != null ? "none" : "height 200ms ease",
       }}
     >
+      <div ref={topRef} className="flex-none">
       <div
         role="button"
         tabIndex={0}
@@ -84,9 +108,10 @@ export default function NearbySheet({ rows, showDistance, onSelect, header }: Pr
           </span>
         </div>
       </div>
+      {header}
+      </div>
 
       <div className={`flex-1 min-h-0 ${expanded ? "overflow-y-auto" : "overflow-hidden"} overscroll-contain`}>
-        {header}
         <ul className="flex flex-col pb-4">
           {rows.map(({ pin, distanceMi }) => {
             const level = liveLevel(pin);

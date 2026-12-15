@@ -232,6 +232,9 @@ async function loadLive(now: Date): Promise<HappeningItem[]> {
     .from("venue_checkins")
     .select("venue_id, crowd_level, created_at")
     .gt("created_at", since)
+    // Location-verified reports only — same set the map pins count
+    // (venue_checkins_recent). RLS makes every app check-in 'scout' today.
+    .eq("checkin_type", "scout")
     .not("crowd_level", "is", null)
     .order("created_at", { ascending: false })
     .limit(500);

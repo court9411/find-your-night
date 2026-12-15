@@ -21,6 +21,10 @@ import { HappeningResponse, HappeningItem, HomeWindow, isHappeningNow, MIN_SECTI
 import DidYouGoCard from "@/components/DidYouGoCard";
 import VisitSurveyModal from "@/components/VisitSurveyModal";
 import { PendingVisit } from "@/lib/visitSurvey";
+import NearbyCheckInCard from "@/components/checkin/NearbyCheckInCard";
+import CheckInSheet from "@/components/checkin/CheckInSheet";
+import Toast from "@/components/ui/Toast";
+import { CheckinPosted } from "@/lib/checkinPrompt";
 
 const HOME_WINDOWS: { value: HomeWindow; label: string }[] = [
   { value: "now", label: "Now" },
@@ -95,6 +99,9 @@ function TonightContent() {
   const [locationReady, setLocationReady] = useState<boolean>(hasParamCoords || !!cachedCoords?.precise);
 
   const { request: requestLocation } = useLocation();
+  // The nearby check-in prompt needs a fresh device fix, not the
+  // session-cached one the feed paints from (the user may have moved bars).
+  const [promptCoords, setPromptCoords] = useState<Coords | null>(null);
 
   useEffect(() => {
     if (locationReady) return;
@@ -112,6 +119,7 @@ function TonightContent() {
         const next = { lat: loc.lat, lng: loc.lng };
         setUserCoords(next);
         setIsPrecise(true);
+        setPromptCoords(next);
         try {
           sessionStorage.setItem(GEO_COORDS_KEY, JSON.stringify(next));
         } catch {}
@@ -131,6 +139,34 @@ function TonightContent() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Feed started from a cached precise fix — refresh quietly for the prompt
+  // only (permission was already granted, so this doesn't re-ask).
+  useEffect(() => {
+    if (hasParamCoords || !cachedCoords?.precise) return;
+    let cancelled = false;
+    requestLocation()
+      .then((loc) => {
+        if (!cancelled) setPromptCoords({ lat: loc.lat, lng: loc.lng });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const [checkinVenue, setCheckinVenue] = useState<{ id: string; name: string } | null>(null);
+  const [promptRefresh, setPromptRefresh] = useState(0);
+  const [happeningRefresh, setHappeningRefresh] = useState(0);
+  const [toast, setToast] = useState<string | null>(null);
+
+  function handleCheckinPosted(result: CheckinPosted) {
+    setCheckinVenue(null);
+    setPromptRefresh((n) => n + 1);
+    setHappeningRefresh((n) => n + 1);
+    setToast(result.pointsAwarded > 0 ? `Check-in posted · +${result.pointsAwarded} pts` : "Report updated");
+  }
 
   const [userId, setUserId] = useState<string | null>(null);
   const [pendingVisit, setPendingVisit] = useState<PendingVisit | null>(null);
@@ -178,7 +214,8 @@ function TonightContent() {
   useEffect(() => {
     if (!locationReady) return;
     let cancelled = false;
-    setHappening(null);
+    // A post-check-in refresh keeps the current sections on screen.
+    if (happeningRefresh === 0) setHappening(null);
     fetchHappening({ window: "tonight", userId, anonId: getAnonId(), lat: userCoords.lat, lng: userCoords.lng })
       .then((data) => {
         if (cancelled) return;
@@ -193,7 +230,7 @@ function TonightContent() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userCoords.lat, userCoords.lng, userId, locationReady]);
+  }, [userCoords.lat, userCoords.lng, userId, locationReady, happeningRefresh]);
 
   // Weekend loads lazily, the first time its chip is picked.
   useEffect(() => {
@@ -285,6 +322,13 @@ function TonightContent() {
         ))}
       </div>
 
+      <NearbyCheckInCard
+        coords={promptCoords}
+        refreshKey={promptRefresh}
+        onCheckIn={(v) => setCheckinVenue({ id: v.id, name: v.name })}
+        className="mx-gutter mb-5"
+      />
+
       <div className="flex flex-col gap-6">
         {happening && happening.live.length >= MIN_SECTION_ITEMS && (
           <HappeningSection
@@ -352,6 +396,15 @@ function TonightContent() {
       </div>
         </>
       )}
+
+      {checkinVenue && (
+        <CheckInSheet
+          venue={checkinVenue}
+          onClose={() => setCheckinVenue(null)}
+          onPosted={handleCheckinPosted}
+        />
+      )}
+      <Toast message={toast} onDone={() => setToast(null)} />
 
       {surveyOpen && pendingVisit && (
         <VisitSurveyModal

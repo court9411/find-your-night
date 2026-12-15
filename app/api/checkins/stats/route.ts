@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { ScoutTierProgress } from "@/lib/checkin";
+import { pointsForCheckins } from "@/lib/checkinPoints";
 
 const TIER_THRESHOLDS = [
   { name: "City Scout", min: 100 },
@@ -26,17 +27,19 @@ export async function GET() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { count, error } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("venue_checkins")
-    .select("id", { count: "exact", head: true })
+    .select("venue_id, created_at")
     .eq("user_id", user.id)
     .eq("checkin_type", "scout");
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  const checkinCount = count ?? 0;
+  const rows = (data ?? []) as { venue_id: string; created_at: string }[];
+  const checkinCount = rows.length;
   return NextResponse.json({
     checkinCount,
+    points: pointsForCheckins(rows),
     tier: tierFor(checkinCount),
     progress: nextTierProgress(checkinCount),
   });
