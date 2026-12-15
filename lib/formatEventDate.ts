@@ -1,18 +1,23 @@
+import { getEventInstants } from "@/lib/eventTiming";
+import { formatEventWhen, formatRelativeDay } from "@/lib/happening";
+
 /**
- * Formats an event date/time for display, e.g. "Sun, June 14 · 12:00 PM"
- * instead of the raw "2026-06-14 at 12:00 PM".
+ * Relative event date line: "Tonight 10 PM–2 AM", "Tomorrow 6 PM",
+ * "Sat 9 PM", "Sat, Jan 17 7:30 PM", "On now · till 2 AM". No raw dates.
+ * `date` must be the effective date (recurring events resolved already).
+ * A start time we can't parse ("Doors at 9ish") is kept as-is after the day.
  */
-export function formatEventDateLine(date?: string | null, time?: string | null): string {
-  if (!date) return time ?? "";
+export function formatEventDateLine(
+  date?: string | null,
+  time?: string | null,
+  endTime?: string | null,
+  now: Date = new Date()
+): string {
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return time ?? "";
 
-  const parsed = new Date(`${date}T00:00:00`);
-  if (Number.isNaN(parsed.getTime())) return time ? `${date} · ${time}` : date;
+  const { start, end } = getEventInstants({ date, start_time: time ?? null, end_time: endTime ?? null });
+  if (start) return formatEventWhen(start, end, date, now);
 
-  const formattedDate = parsed.toLocaleDateString("en-US", {
-    weekday: "short",
-    month: "long",
-    day: "numeric",
-  });
-
-  return time ? `${formattedDate} · ${time}` : formattedDate;
+  const day = formatRelativeDay(date, now);
+  return time?.trim() ? `${day} · ${time.trim()}` : day;
 }

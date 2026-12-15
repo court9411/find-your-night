@@ -46,11 +46,25 @@ function weekdayOfEpochDay(epochDay: number): number {
  * its recurrence rule. Returns null for non-recurring events, malformed
  * rules, or a recurrence whose end date has already passed.
  */
+/**
+ * A blank frequency with weekdays set means weekly — same fallback
+ * get_ranked_events uses DB-side. Most recurring rows are stored this way
+ * (frequency null, days set); without this they'd never show anywhere.
+ */
+export function effectiveFrequency(
+  rule: Pick<RecurrenceRule, "recurrence_frequency" | "recurrence_days">
+): RecurrenceFrequency | null {
+  if (rule.recurrence_frequency) return rule.recurrence_frequency;
+  return rule.recurrence_days && rule.recurrence_days.length > 0 ? "weekly" : null;
+}
+
 export function getNextOccurrence(
-  rule: RecurrenceRule,
+  rawRule: RecurrenceRule,
   referenceDate: string = getCincyDateString()
 ): string | null {
-  if (!rule.is_recurring || !rule.recurrence_frequency) return null;
+  const frequency = effectiveFrequency(rawRule);
+  if (!rawRule.is_recurring || !frequency) return null;
+  const rule = { ...rawRule, recurrence_frequency: frequency };
   if (rule.recurrence_end_date && rule.recurrence_end_date < referenceDate) return null;
 
   if (rule.recurrence_frequency === "monthly") {
@@ -98,13 +112,14 @@ export function getNextOccurrence(
 export function formatRecurrenceBadge(
   rule: Pick<RecurrenceRule, "is_recurring" | "recurrence_frequency" | "recurrence_days">
 ): string | null {
-  if (!rule.is_recurring || !rule.recurrence_frequency) return null;
+  const frequency = effectiveFrequency(rule);
+  if (!rule.is_recurring || !frequency) return null;
 
-  if (rule.recurrence_frequency === "monthly") return "Monthly";
+  if (frequency === "monthly") return "Monthly";
 
   if (!rule.recurrence_days || rule.recurrence_days.length === 0) return null;
   const dayLabel = rule.recurrence_days.map((d) => WEEKDAY_LABELS[d.toLowerCase()] ?? d).join(" & ");
-  return rule.recurrence_frequency === "biweekly" ? `Every other ${dayLabel}` : `Every ${dayLabel}`;
+  return frequency === "biweekly" ? `Every other ${dayLabel}` : `Every ${dayLabel}`;
 }
 
 /**

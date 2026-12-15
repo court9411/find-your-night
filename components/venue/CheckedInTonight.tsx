@@ -8,7 +8,7 @@ import {
   formatIdentityTimeLabel,
   initialsFromName,
 } from "@/lib/supabase/identity";
-import { crowdLevelLabel, CrowdLevel } from "@/lib/checkin";
+import { crowdLevelLabel, CrowdLevel, LIVE_REPORT_MAX_MINUTES } from "@/lib/checkin";
 
 interface Props {
   venueId: string | null | undefined;
@@ -95,7 +95,10 @@ export default function CheckedInTonight({ venueId, hoursBack = 2 }: Props) {
       {expanded && (
         <div className="mt-3 flex flex-col gap-3 border-t border-card-border pt-3">
           {checkins.map((c) => {
-            const crowd = c.crowd_level ? crowdLevelLabel(c.crowd_level as CrowdLevel) : "";
+            // Who checked in stays listed (with its time), but a crowd
+            // level older than 90 min is no longer a live claim — drop it.
+            const fresh = Date.now() - new Date(c.created_at).getTime() <= LIVE_REPORT_MAX_MINUTES * 60000;
+            const crowd = c.crowd_level && fresh ? crowdLevelLabel(c.crowd_level as CrowdLevel) : "";
             return (
               <div key={c.checkin_id} className="flex items-center gap-3">
                 <Avatar item={c} size={40} />

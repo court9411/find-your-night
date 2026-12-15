@@ -1,10 +1,12 @@
 "use client";
 
+import FallbackImage from "@/components/ui/FallbackImage";
 import { useEffect } from "react";
 import Link from "next/link";
-import { Calendar, Moon, Flame } from "lucide-react";
+import { Flame } from "lucide-react";
 import { TonightRailItem, BUSY_NOW_THRESHOLD } from "@/lib/tonightRail";
 import { mapPriceLevel } from "@/lib/venueMappers";
+import { formatRelativeStart } from "@/lib/happening";
 import { logAction } from "@/lib/track-action";
 import { getAnonId } from "@/lib/anon";
 import { useInView } from "@/lib/useInView";
@@ -16,12 +18,9 @@ interface Props {
   onClick?: () => void;
 }
 
+/** "Tonight 9 PM" / "Tomorrow 1 AM" — relative, never a raw time. */
 function formatStartTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: "America/New_York",
-  });
+  return formatRelativeStart(new Date(iso));
 }
 
 /**
@@ -55,17 +54,13 @@ export default function TonightCard({ item, userId, showDistance = false, onClic
       <Link href={href} onClick={handleClick} className="block">
         <div className="flex-none w-44 rounded-2xl border border-card-border bg-card overflow-hidden">
           <div className="relative w-full h-28">
-            {item.imageUrl ? (
-              <img src={item.imageUrl} alt={item.title} className="w-full h-full object-contain bg-black/20" />
-            ) : (
-              <div className="w-full h-full bg-gradient-to-br from-zinc-800 via-zinc-900 to-black flex items-center justify-center">
-                {isEvent ? (
-                  <Calendar className="text-accent" size={28} style={{ opacity: 0.5 }} aria-hidden />
-                ) : (
-                  <Moon className="text-accent" size={28} style={{ opacity: 0.5 }} fill="currentColor" stroke="none" aria-hidden />
-                )}
-              </div>
-            )}
+            <FallbackImage
+              src={item.imageUrl}
+              name={item.title}
+              hints={{ kind: isEvent ? "event" : "venue" }}
+              alt={item.title}
+              className="w-full h-full object-contain bg-black/20"
+            />
             <div
               className="absolute inset-0 pointer-events-none"
               style={{ background: "linear-gradient(to top, rgba(0,0,0,0.75), transparent 55%)" }}

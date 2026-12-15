@@ -2,7 +2,8 @@ import Link from "next/link";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { PendingEvent } from "@/lib/types";
 import EventListingCard from "@/components/EventListingCard";
-import { getCincyDateString } from "@/lib/cincyDate";
+import { getTonightDateString } from "@/lib/cincyDate";
+import { isEventOver } from "@/lib/eventTiming";
 import { getEffectiveDate } from "@/lib/recurrence";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +13,9 @@ export const dynamic = "force-dynamic";
 // them — fetch non-recurring upcoming events OR any recurring template,
 // then resolve each to its real next-occurrence date in JS.
 export default async function AllEventsPage() {
-  const today = getCincyDateString();
+  const now = new Date();
+  // Night-out day: rolls over at 4am, same as the rest of the feed.
+  const today = getTonightDateString(now);
 
   const { data, error } = await supabaseAdmin
     .from("pending_events")
@@ -20,7 +23,6 @@ export default async function AllEventsPage() {
     .eq("source", "promoter")
     .eq("status", "approved")
     .or(`date.gte.${today},is_recurring.eq.true`)
-    .not("image_url", "is", null)
     .order("date", { ascending: true })
     .order("start_time", { ascending: true })
     .order("like_count", { ascending: false })
@@ -34,7 +36,9 @@ export default async function AllEventsPage() {
     .map((e) => ({ event: e, effectiveDate: getEffectiveDate(e, today) }))
     .filter((row): row is { event: PendingEvent; effectiveDate: string } => row.effectiveDate !== null)
     .sort((a, b) => (a.effectiveDate < b.effectiveDate ? -1 : a.effectiveDate > b.effectiveDate ? 1 : 0))
-    .map((row) => ({ ...row.event, date: row.effectiveDate }));
+    .map((row) => ({ ...row.event, date: row.effectiveDate }))
+    // Expired events never render — including tonight's once they've ended.
+    .filter((e) => !isEventOver(e, now));
 
   const tonight = events.filter((e) => e.date === today);
   const upcoming = events.filter((e) => e.date !== today);

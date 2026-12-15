@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Venue, FeaturedVenueEvent } from "@/lib/types";
 import { formatCincyTime } from "@/lib/cincyDate";
 import { formatMatchReason } from "@/lib/matchReason";
@@ -12,6 +13,7 @@ import RightNowBlock from "@/components/RightNowBlock";
 import VisitorInsightsCard from "@/components/VisitorInsightsCard";
 import TicketLink from "@/components/TicketLink";
 import CheckedInTonight from "@/components/venue/CheckedInTonight";
+import FallbackImage from "@/components/ui/FallbackImage";
 
 interface ProgressDots {
   total: number;
@@ -80,6 +82,10 @@ function VenueDetailScreenBody({
 
   const tags = event ? event.tags : venue.tags;
   const matchReason = formatMatchReason(venue);
+  // Keyed by URL so swiping to another venue resets it. Hides the photo
+  // credit when the (expiring) Google photo falls back to the name tile.
+  const [failedHeroUrl, setFailedHeroUrl] = useState<string | null>(null);
+  const heroPhotoFailed = !!venue.imageUrl && failedHeroUrl === venue.imageUrl;
 
   return (
     <main className="flex flex-col min-h-screen pb-12">
@@ -95,11 +101,26 @@ function VenueDetailScreenBody({
       {/* Hero — normal scroll, no sticky/shrinking behavior */}
       <div className="relative mx-5 rounded-2xl overflow-hidden mb-5">
         {event?.imageUrl ? (
-          <img src={event.imageUrl} alt={event.name} className="w-full h-56 object-cover" />
-        ) : venue.imageUrl ? (
+          <FallbackImage
+            src={event.imageUrl}
+            name={event.name}
+            category="event"
+            alt={event.name}
+            size="hero"
+            className="w-full h-56 object-cover"
+          />
+        ) : (
           <>
-            <img src={venue.imageUrl} alt={venue.name} className="w-full h-56 object-cover" />
-            {venue.photoAttribution?.name && (
+            <FallbackImage
+              src={venue.imageUrl}
+              name={venue.name}
+              hints={{ kind: "venue", typeLabel: venue.type, tags: venue.tags, venueCategory: venue.venueCategory }}
+              alt={venue.name}
+              size="hero"
+              className="w-full h-56 object-cover"
+              onLoadError={() => setFailedHeroUrl(venue.imageUrl ?? null)}
+            />
+            {venue.imageUrl && !heroPhotoFailed && venue.photoAttribution?.name && (
               <p className="absolute bottom-1.5 right-2 text-[10px] text-white/70">
                 Photo:{" "}
                 {venue.photoAttribution.uri ? (
@@ -117,12 +138,6 @@ function VenueDetailScreenBody({
               </p>
             )}
           </>
-        ) : (
-          <div className="w-full h-56 bg-gradient-to-br from-zinc-800 via-zinc-900 to-black flex items-center justify-center">
-            <span className="text-5xl opacity-30" aria-hidden>
-              🌙
-            </span>
-          </div>
         )}
 
         {onPrevZone && (

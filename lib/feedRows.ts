@@ -61,6 +61,7 @@ export function eventToRow(event: PromoterEvent, userCoords: Coords | null, now:
     ]),
     tags: uniqueTags([shortCover(event.price), ...topTags(event.vibe_tags, MAX_ROW_TAGS)]),
     save: { itemType: "event", itemId: event.id },
+    fallbackHints: { tags: event.vibe_tags },
   };
 }
 
@@ -99,6 +100,7 @@ export function eatDrinkVenueToRow(venue: Venue, userCoords: Coords | null): Fee
     ]),
     tags: uniqueTags([venue.type !== "Venue" ? venue.type : null, ...topTags(venue.tags)]),
     save: venueSave(venue),
+    fallbackHints: { typeLabel: venue.type, tags: venue.tags, venueCategory: venue.venueCategory, types: ["restaurant"] },
   };
 }
 
@@ -123,5 +125,6 @@ export function venueToRow(venue: Venue, userCoords: Coords | null): FeedRowData
     ]),
     tags: uniqueTags([priceLevelLabel(venue.priceLevel), ...topTags(venue.tags)]),
     save: venueSave(venue),
+    fallbackHints: { typeLabel: venue.type, tags: venue.tags, venueCategory: venue.venueCategory },
   };
 }

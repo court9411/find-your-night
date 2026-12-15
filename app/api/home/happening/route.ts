@@ -165,9 +165,15 @@ async function loadTonight(body: RequestBody, now: Date): Promise<HappeningItem[
     }
     const e = events.get(row.id);
     if (!e) continue;
-    // The RPC already resolved which night this is; recurring templates
-    // carry a stale anchor date, so re-anchor to tonight before timing it.
-    const item = eventItem({ ...e, date: today }, e.venue_id ? venues.get(e.venue_id) : undefined, row.image_url);
+    // The RPC already resolved which occurrence this is (recurring
+    // templates carry a stale anchor date) — take its night from the RPC's
+    // start instant. get_tonight_rail's cutoff runs to the *next* night
+    // after midnight (DB-side bug, flagged), so drop anything not tonight.
+    const night = row.start_time ? getTonightDateString(new Date(row.start_time)) : today;
+    if (night !== today) continue;
+    // The RPC keeps events for 30 min after they end; the feed doesn't.
+    if (isEventOver({ ...e, date: night }, now)) continue;
+    const item = eventItem({ ...e, date: night }, e.venue_id ? venues.get(e.venue_id) : undefined, row.image_url);
     // Prefer the RPC's own start instant when it has one.
     if (row.start_time) item.startAt = new Date(row.start_time).toISOString();
     items.push(item);

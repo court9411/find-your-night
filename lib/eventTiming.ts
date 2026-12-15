@@ -4,7 +4,9 @@ const CINCY_TZ = "America/New_York";
 
 export interface EventTimingInput {
   date: string; // "YYYY-MM-DD"
-  end_time: string | null;
+  end_time?: string | null;
+  /** Optional — when present, an end at/before it means "ends after midnight". */
+  start_time?: string | null;
 }
 
 /**
@@ -79,7 +81,16 @@ export function isEventOver(event: EventTimingInput, now: Date = new Date()): bo
   if (event.end_time) {
     const parsed = parseTimeToHourMinute(event.end_time);
     if (parsed) {
-      const endInstant = easternWallClockToInstant(event.date, parsed.hour, parsed.minute);
+      let endInstant = easternWallClockToInstant(event.date, parsed.hour, parsed.minute);
+      // An end at/before the start runs past midnight (10 PM–2 AM ends the
+      // next morning). Without this, such events counted as over before
+      // they even began. No parseable start: an end before 4am is still
+      // treated as the next morning.
+      const startParts = event.start_time ? parseTimeToHourMinute(event.start_time) : null;
+      const endsNextDay = startParts
+        ? parsed.hour * 60 + parsed.minute <= startParts.hour * 60 + startParts.minute
+        : parsed.hour < 4;
+      if (endsNextDay) endInstant = new Date(endInstant.getTime() + 24 * 60 * 60 * 1000);
       return now.getTime() > endInstant.getTime();
     }
   }
@@ -94,7 +105,7 @@ export function isEventOver(event: EventTimingInput, now: Date = new Date()): bo
 export function getEventInstants(event: {
   date: string;
   start_time: string | null;
-  end_time: string | null;
+  end_time?: string | null;
 }): { start: Date | null; end: Date | null } {
   const startParts = event.start_time ? parseTimeToHourMinute(event.start_time) : null;
   const endParts = event.end_time ? parseTimeToHourMinute(event.end_time) : null;

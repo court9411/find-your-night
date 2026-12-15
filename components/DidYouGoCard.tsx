@@ -1,5 +1,6 @@
 "use client";
 
+import FallbackImage from "@/components/ui/FallbackImage";
 import { useState } from "react";
 import { PendingVisit } from "@/lib/visitSurvey";
 import { getCincyDateString } from "@/lib/cincyDate";
@@ -45,20 +46,14 @@ export default function DidYouGoCard({ visit, onDismissed, onStartSurvey }: Prop
   return (
     <div className="mx-5 rounded-2xl glass-card p-4 flex flex-col gap-3">
       <div className="flex items-center gap-3 min-w-0">
-        {visit.image_url ? (
-          <img
-            src={visit.image_url}
-            alt={visit.event_name}
-            className="w-14 h-14 rounded-xl object-contain bg-black/20 shrink-0"
-          />
-        ) : (
-          <div
-            className="w-14 h-14 rounded-xl bg-gradient-to-br from-zinc-800 via-zinc-900 to-black flex items-center justify-center shrink-0 text-xl"
-            aria-hidden
-          >
-            🌙
-          </div>
-        )}
+        <FallbackImage
+          src={visit.image_url}
+          name={visit.event_name}
+          category="event"
+          alt={visit.event_name}
+          size="thumb"
+          className="w-14 h-14 rounded-xl object-cover shrink-0"
+        />
         <div className="min-w-0">
           <p className="font-display font-bold text-base tracking-wide leading-tight">
             Did you make it out {formatPassedDayLabel(visit.date)}?

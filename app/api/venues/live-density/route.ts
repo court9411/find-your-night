@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { LiveDensityVenue } from "@/lib/checkin";
+import { LiveDensityVenue, LIVE_REPORT_MAX_MINUTES } from "@/lib/checkin";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +11,9 @@ const CINCINNATI_MARKET_ID = "25230814-dd6c-4694-b69f-feb41e118a3d";
 export async function GET() {
   const { data, error } = await supabaseAdmin.rpc("get_venue_live_density", {
     p_market_id: CINCINNATI_MARKET_ID,
+    // The RPC defaults to a 180-min window; nothing older than 90 min
+    // counts as live anywhere in the app.
+    p_window_minutes: LIVE_REPORT_MAX_MINUTES,
   });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

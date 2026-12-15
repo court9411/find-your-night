@@ -1,0 +1,73 @@
+"use client";
+
+import { ImgHTMLAttributes, useState } from "react";
+import { FALLBACK_STYLES, FallbackCategory, FallbackHints, fallbackCategory } from "@/lib/fallbackImages";
+
+type TileSize = "thumb" | "card" | "hero";
+
+interface Props extends Omit<ImgHTMLAttributes<HTMLImageElement>, "src" | "onError"> {
+  src: string | null | undefined;
+  /** Venue/event name — shown on the fallback tile. */
+  name: string;
+  /** Pass a category directly, or hints to derive one. */
+  category?: FallbackCategory;
+  hints?: FallbackHints;
+  /** Sizing/shape classes — applied to the <img> or, on fallback, the tile. */
+  className?: string;
+  /** Extra classes for the tile only (e.g. a fixed aspect ratio where the img is h-auto). */
+  fallbackClassName?: string;
+  /** Text scale on the tile. */
+  size?: TileSize;
+  /** Fired when the image fails to load (e.g. to hide a photo credit). */
+  onLoadError?: () => void;
+}
+
+const NAME_CLASS: Record<TileSize, string> = {
+  thumb: "p-1.5 text-[10px] leading-tight font-semibold line-clamp-3 text-center",
+  card: "p-3 text-card-title line-clamp-2",
+  hero: "p-4 text-section line-clamp-2",
+};
+
+/**
+ * Every venue/event image goes through this. No image, or an image that
+ * fails to load (expired Google photo, deleted flyer) → a designed gradient
+ * tile with the name. Never a broken-image icon, never an empty box.
+ */
+export default function FallbackImage({
+  src,
+  name,
+  category,
+  hints,
+  className = "",
+  fallbackClassName = "",
+  size = "card",
+  alt = "",
+  loading = "lazy",
+  onLoadError,
+  ...imgProps
+}: Props) {
+  // Track the failed URL (not a boolean) so a new src gets a fresh try.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const usable = !!src && src.trim() !== "" && failedSrc !== src;
+
+  if (usable) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={src!} alt={alt} loading={loading} onError={() => {
+          setFailedSrc(src!);
+          onLoadError?.();
+        }} className={className} {...imgProps} />
+    );
+  }
+
+  const style = FALLBACK_STYLES[category ?? fallbackCategory(hints)];
+  return (
+    <div
+      aria-hidden
+      className={`${className} ${fallbackClassName} flex ${size === "thumb" ? "items-center justify-center" : "items-end"} overflow-hidden`}
+      style={{ background: style.background }}
+    >
+      <span className={`${NAME_CLASS[size]} text-white/90 break-words`}>{name}</span>
+    </div>
+  );
+}

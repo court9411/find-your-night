@@ -40,8 +40,7 @@ async function fetchMissedRecurringEvents(
     .from("pending_events")
     .select(EVENT_COLUMNS)
     .eq("status", "approved")
-    .eq("is_recurring", true)
-    .not("image_url", "is", null);
+    .eq("is_recurring", true);
   if (source) query = query.eq("source", source);
 
   const { data, error } = await query;
@@ -137,8 +136,7 @@ export async function POST(request: Request) {
     const { data: dbEvents, error: hydrateError } = await supabaseAdmin
       .from("pending_events")
       .select(EVENT_COLUMNS)
-      .in("id", ids)
-      .not("image_url", "is", null);
+      .in("id", ids);
 
     if (hydrateError) {
       console.error("Ranked event hydration error:", hydrateError);

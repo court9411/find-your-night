@@ -71,3 +71,41 @@ describe("feed field helpers", () => {
     expect(formatMiles(14.6)).toBe("15 mi");
   });
 });
+
+describe("Task 5 data rules", () => {
+  it("treats a recurring event with days but no frequency as weekly", async () => {
+    const { getNextOccurrence } = await import("./recurrence");
+    const rule = {
+      is_recurring: true,
+      recurrence_frequency: null,
+      recurrence_days: ["thursday"],
+      recurrence_end_date: null,
+      date: "2026-10-01",
+    };
+    // Mon Dec 14 → next Thursday is Dec 17.
+    expect(getNextOccurrence(rule, "2026-12-14")).toBe("2026-12-17");
+  });
+
+  it("doesn't call a 10 PM–2 AM event over before it starts", async () => {
+    const { isEventOver } = await import("./eventTiming");
+    const ev = { date: "2026-12-14", start_time: "10:00 PM", end_time: "2:00 AM" };
+    expect(isEventOver(ev, est("2026-12-14", 21))).toBe(false); // 9 PM, not started
+    expect(isEventOver(ev, est("2026-12-15", 1))).toBe(false); // 1 AM, still on
+    expect(isEventOver(ev, est("2026-12-15", 3))).toBe(true); // 3 AM, done
+  });
+
+  it("ends a same-evening event at its real end time", async () => {
+    const { isEventOver } = await import("./eventTiming");
+    const ev = { date: "2026-12-14", start_time: "5:00 PM", end_time: "8:00 PM" };
+    expect(isEventOver(ev, est("2026-12-14", 19))).toBe(false);
+    expect(isEventOver(ev, est("2026-12-14", 21))).toBe(true);
+  });
+
+  it("formats event date lines relatively, keeping unparseable times", async () => {
+    const { formatEventDateLine } = await import("./formatEventDate");
+    const now = est("2026-12-14", 18);
+    expect(formatEventDateLine("2026-12-15", "6:00 PM", null, now)).toBe("Tomorrow 6 PM");
+    expect(formatEventDateLine("2026-12-14", "Doors at 9ish", null, now)).toBe("Tonight · Doors at 9ish");
+    expect(formatEventDateLine("2026-12-10", null, null, now)).toBe("Thu, Dec 10");
+  });
+});

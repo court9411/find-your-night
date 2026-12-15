@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PendingEvent } from "@/lib/types";
 import { formatRecurrenceBadge } from "@/lib/recurrence";
 import EventImage from "@/components/EventImage";
+import { formatEventDateLine } from "@/lib/formatEventDate";
 import SaveButton from "@/components/SaveButton";
 
 interface EventListingCardProps {
@@ -10,11 +11,8 @@ interface EventListingCardProps {
 }
 
 export default function EventListingCard({ event, index }: EventListingCardProps) {
-  const formattedDate = new Date(`${event.date}T00:00:00`).toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  });
+  // event.date is already the effective date (recurring resolved by the page).
+  const whenLabel = formatEventDateLine(event.date, event.start_time, event.end_time);
 
   const recurrenceBadge = formatRecurrenceBadge(event);
   const href = event.venue_id ? `/venue/${event.venue_id}?event=${event.id}` : `/event/${event.id}`;
@@ -25,13 +23,13 @@ export default function EventListingCard({ event, index }: EventListingCardProps
       style={{ animationDelay: `${index * 100}ms` }}
     >
       <Link href={href} className="flex flex-col gap-3">
-        {event.image_url && (
-          <EventImage
-            src={event.image_url}
-            alt={event.event_name}
-            className="w-full max-h-[70vh] object-contain bg-black/30"
-          />
-        )}
+        <EventImage
+          src={event.image_url}
+          alt={event.event_name}
+          tags={event.vibe_tags}
+          className="w-full max-h-[70vh] object-contain bg-black/30"
+          fallbackClassName="aspect-video"
+        />
 
         <div className="px-5 pt-5 flex flex-col gap-3">
           <div className="flex items-start justify-between gap-3">
@@ -57,7 +55,7 @@ export default function EventListingCard({ event, index }: EventListingCardProps
 
           <div className="rounded-xl bg-accent/10 border border-accent/20 px-3 py-2 flex items-center justify-between gap-2">
             <p className="text-sm font-semibold">
-              {formattedDate} · {event.start_time}
+              {whenLabel}
             </p>
             {recurrenceBadge && (
               <span className="text-[10px] font-bold uppercase tracking-wide text-accent shrink-0">

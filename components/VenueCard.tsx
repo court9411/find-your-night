@@ -1,5 +1,6 @@
 "use client";
 
+import FallbackImage from "@/components/ui/FallbackImage";
 import { Venue } from "@/lib/types";
 import { formatEventDateLine } from "@/lib/formatEventDate";
 import SaveButton from "@/components/SaveButton";
@@ -32,13 +33,14 @@ export default function VenueCard({ venue, index, showDistance }: VenueCardProps
       className="glass-card overflow-hidden flex flex-col gap-3 animate-fadeUp opacity-0"
       style={{ animationDelay: `${index * 100}ms` }}
     >
-      {venue.imageUrl && (
-        <img
-          src={venue.imageUrl}
-          alt={venue.name}
-          className="w-full aspect-video object-cover"
-        />
-      )}
+      <FallbackImage
+        src={venue.imageUrl}
+        name={venue.name}
+        hints={{ kind: "venue", typeLabel: venue.type, tags: venue.tags, venueCategory: venue.venueCategory }}
+        alt={venue.name}
+        size="hero"
+        className="w-full aspect-video object-cover"
+      />
 
       <div className="p-5 flex flex-col gap-3">
         <div className="flex items-start justify-between gap-3">

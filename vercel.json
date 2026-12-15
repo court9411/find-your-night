@@ -1,6 +1,7 @@
 {
   "crons": [
     { "path": "/api/cron/venue-photos", "schedule": "0 6 * * *" },
-    { "path": "/api/cron/venue-hours", "schedule": "30 6 * * *" }
+    { "path": "/api/cron/venue-hours", "schedule": "30 6 * * *" },
+    { "path": "/api/cron/expire-events", "schedule": "15 9 * * *" }
   ]
 }

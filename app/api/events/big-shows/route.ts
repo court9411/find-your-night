@@ -57,7 +57,6 @@ export async function POST(request: Request) {
     .eq("source", "ticketmaster")
     .eq("status", "approved")
     .or(`date.gte.${safetyLowerBound},is_recurring.eq.true`)
-    .not("image_url", "is", null)
     .order("date", { ascending: true })
     .limit(FETCH_CAP);
 

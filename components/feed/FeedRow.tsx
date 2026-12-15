@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
 import { logAction } from "@/lib/track-action";
 import { getAnonId } from "@/lib/anon";
@@ -8,6 +8,8 @@ import { useInView } from "@/lib/useInView";
 import SaveButton from "@/components/SaveButton";
 import NotInterestedButton from "@/components/NotInterestedButton";
 import Tag from "@/components/ui/Tag";
+import FallbackImage from "@/components/ui/FallbackImage";
+import { FallbackHints } from "@/lib/fallbackImages";
 
 export interface FeedRowData {
   kind: "event" | "venue";
@@ -21,6 +23,8 @@ export interface FeedRowData {
   tags: string[];
   /** Omit to hide the save button (e.g. a venue with no place_id can't be saved). */
   save?: { itemType: "event" | "venue"; itemId: string; scoringTargetId?: string } | null;
+  /** Picks the fallback tile style when there is no usable image. */
+  fallbackHints?: FallbackHints;
 }
 
 interface Props {
@@ -37,12 +41,10 @@ interface Props {
  * Always a good time, Daytime Picks). Flyer/photo thumbnail left
  * (object-cover, never letterboxed), title + meta + tags, Save on the right.
  * Missing fields are omitted, never blanked. Broken/missing images fall
- * back to a gradient tile (category stock photos land in Task 5).
+ * back to the designed name tile (components/ui/FallbackImage).
  */
 export default function FeedRow({ row, userId, onClick, onHide }: Props) {
   const { ref, inView } = useInView<HTMLLIElement>();
-  const [imgFailed, setImgFailed] = useState(false);
-  const showImage = !!row.imageUrl && !imgFailed;
 
   useEffect(() => {
     if (inView) {
@@ -66,22 +68,13 @@ export default function FeedRow({ row, userId, onClick, onHide }: Props) {
             className="flex items-center gap-3 py-2 rounded-card active:opacity-70 transition-opacity"
           >
             <div className="flex-none w-16 h-[76px] rounded-thumb overflow-hidden bg-surface-2">
-              {showImage ? (
-                <img
-                  src={row.imageUrl!}
-                  alt=""
-                  loading="lazy"
-                  onError={() => setImgFailed(true)}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div
-                  aria-hidden
-                  className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#2a1747] via-[#5a1d4f] to-[#0f3b2a] text-white/80 text-section"
-                >
-                  {row.title.trim().charAt(0).toUpperCase()}
-                </div>
-              )}
+              <FallbackImage
+                src={row.imageUrl}
+                name={row.title}
+                hints={{ kind: row.kind, ...row.fallbackHints }}
+                size="thumb"
+                className="w-full h-full object-cover"
+              />
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-card-title text-foreground line-clamp-2">{row.title}</p>

@@ -8,6 +8,7 @@ import { SEASONAL_ENTRIES } from "@/lib/seasonal.config";
 import { resolveCityFromZip, ZIP_CODE_REGEX } from "@/lib/googleMaps";
 import { WhatsHappeningSection } from "@/components/WhatsHappeningSection";
 import PicksLink from "@/components/PicksLink";
+import { isEventOver } from "@/lib/eventTiming";
 import { getEffectiveDate } from "@/lib/recurrence";
 
 interface PageProps {
@@ -40,6 +41,7 @@ export default async function CategoryEventsPage({ params, searchParams }: PageP
     : SEASONAL_ENTRIES.find((entry) => entry.category === category)?.label ?? category;
 
 
+  const now = new Date();
   const today = todayDateString();
 
   // Recurring templates can carry a stale anchor `date`, so a plain
@@ -70,7 +72,9 @@ export default async function CategoryEventsPage({ params, searchParams }: PageP
   const events = ((rawEvents ?? []) as PendingEvent[])
     .map((e) => ({ event: e, effectiveDate: getEffectiveDate(e, today) }))
     .filter((row): row is { event: PendingEvent; effectiveDate: string } => row.effectiveDate !== null)
-    .map((row) => ({ ...row.event, date: row.effectiveDate }));
+    .map((row) => ({ ...row.event, date: row.effectiveDate }))
+    // Expired events never render — including tonight's once they've ended.
+    .filter((e) => !isEventOver(e, now));
 
   const hasEvents = events.length > 0;
 

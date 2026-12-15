@@ -1,7 +1,8 @@
 "use client";
 
+import FallbackImage from "@/components/ui/FallbackImage";
 import { useRef, useState } from "react";
-import { Moon, X, Heart } from "lucide-react";
+import { X, Heart } from "lucide-react";
 import { Venue } from "@/lib/types";
 import { formatMatchReason } from "@/lib/matchReason";
 
@@ -107,18 +108,16 @@ export default function PickerSwipeStack({ venues, onSwipe, onExhausted }: Props
                 (Tinder/Hinge convention) instead of living in a separate
                 fixed-height panel below, which is what let long venue
                 names get clipped before. */}
-            {venue.imageUrl ? (
-              <img
-                src={venue.imageUrl}
-                alt={venue.name}
-                className="absolute inset-0 w-full h-full object-cover"
-                draggable={false}
-              />
-            ) : (
-              <div className="absolute inset-0 bg-gradient-to-br from-zinc-800 via-zinc-900 to-black flex items-center justify-center">
-                <Moon className="text-accent" size={48} style={{ opacity: 0.5 }} fill="currentColor" stroke="none" aria-hidden />
-              </div>
-            )}
+            <FallbackImage
+              src={venue.imageUrl}
+              name={venue.name}
+              hints={{ kind: "venue", typeLabel: venue.type, tags: venue.tags, venueCategory: venue.venueCategory }}
+              alt={venue.name}
+              size="hero"
+              loading="eager"
+              className="absolute inset-0 w-full h-full object-cover"
+              draggable={false}
+            />
             <div
               className="absolute inset-0 pointer-events-none"
               style={{

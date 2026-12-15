@@ -101,6 +101,8 @@ export function formatRelativeDay(dateStr: string, now: Date = new Date()): stri
 
 function relativeDayFor(day: string, instant: Date, now: Date): string {
   const today = getTonightDateString(now);
+  // Past days get a full date — a bare weekday would read as upcoming.
+  if (day < today) return MONTH_DAY_FMT.format(instant);
   if (day === today) return "Tonight";
   if (day === addDaysToDateString(today, 1)) return "Tomorrow";
   if (day <= addDaysToDateString(today, 6)) return WEEKDAY_FMT.format(instant);

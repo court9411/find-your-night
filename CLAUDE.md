@@ -73,7 +73,7 @@ Keep the dark neon identity, make it content-first. **This section supersedes th
 - Expired events never render.
 - Check-in reports older than 90 min don't count as live — show "No recent reports", not a stale crowd claim.
 - Hide any section with fewer than 2 quality items. A thin rail reads as broken.
-- Images never block an event or venue from showing. No image, or an image that fails to load → category stock photo (see `lib/fallbackImages.ts`). Never a broken-image icon or empty box.
+- Images never block an event or venue from showing. No image, or an image that fails to load → designed gradient tile with the name, styled per category (`components/ui/FallbackImage.tsx` + `lib/fallbackImages.ts`). Every venue/event image renders through `FallbackImage`. Never a broken-image icon or empty box.
 - Venue photos from Google (`lh3.googleusercontent.com`) expire after a while — never treat a stored Google photo URL as permanent; always render through the fallback.
 - Relative dates everywhere ("Tonight 10 PM", "Tomorrow 6 PM", "Sat Jul 17"). No raw timestamps.
 - Missing field → omit it cleanly. No "…" or blank gaps.

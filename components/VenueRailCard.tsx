@@ -1,8 +1,8 @@
 "use client";
 
+import FallbackImage from "@/components/ui/FallbackImage";
 import { useEffect } from "react";
 import Link from "next/link";
-import { Moon } from "lucide-react";
 import { Venue } from "@/lib/types";
 import { formatMatchReason } from "@/lib/matchReason";
 import { logAction } from "@/lib/track-action";
@@ -59,13 +59,13 @@ export default function VenueRailCard({
   const card = (
     <div className="flex-none w-44 rounded-2xl border border-card-border bg-card overflow-hidden">
       <div className="relative w-full h-28">
-        {venue.imageUrl ? (
-          <img src={venue.imageUrl} alt={venue.name} className="w-full h-full object-contain bg-black/20" />
-        ) : (
-          <div className="w-full h-full bg-gradient-to-br from-zinc-800 via-zinc-900 to-black flex items-center justify-center">
-            <Moon className={accentClass} size={28} style={{ opacity: 0.5 }} fill="currentColor" stroke="none" aria-hidden />
-          </div>
-        )}
+        <FallbackImage
+          src={venue.imageUrl}
+          name={venue.name}
+          hints={{ kind: "venue", typeLabel: venue.type, tags: venue.tags, venueCategory: venue.venueCategory }}
+          alt={venue.name}
+          className="w-full h-full object-contain bg-black/20"
+        />
         {/* Bottom-anchored contrast gradient — keeps any overlaid badges legible regardless of the photo underneath. */}
         <div
           className="absolute inset-0 pointer-events-none"

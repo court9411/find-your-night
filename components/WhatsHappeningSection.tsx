@@ -7,7 +7,6 @@ import { isEventOver } from '@/lib/eventTiming'
 import { getRankedEvents, RankedEvent } from '@/lib/scoring'
 import { getAnonId } from '@/lib/anon'
 import { PromoterEvent } from '@/lib/promoterEvent'
-import { formatRecurrenceBadge } from '@/lib/recurrence'
 import EventRailCard from '@/components/EventRailCard'
 
 const QUEUE_KEY = 'fyn_underground_queue'
@@ -19,7 +18,7 @@ interface Props {
 }
 
 function isDisplayable(e: RankedEvent): e is RankedEvent & PromoterEvent {
-  return !!(e.event_name && e.venue_name && e.image_url && e.date)
+  return !!(e.event_name && e.venue_name && e.date)
 }
 
 export function WhatsHappeningSection({ lat = null, lng = null, userId = null }: Props) {
@@ -74,7 +73,8 @@ export function WhatsHappeningSection({ lat = null, lng = null, userId = null }:
     )
   }
 
-  if (events.length === 0) return null
+  // A lone card reads as broken — hide unless there are at least 2.
+  if (events.length < 2) return null
 
   return (
     <section className="py-5 w-full">
@@ -105,7 +105,6 @@ export function WhatsHappeningSection({ lat = null, lng = null, userId = null }:
             queueKey={QUEUE_KEY}
             queueIds={events.map((e) => e.id)}
             userId={userId}
-            dateLabel={formatRecurrenceBadge(event) ?? undefined}
             onHide={hideEvent}
           />
         ))}

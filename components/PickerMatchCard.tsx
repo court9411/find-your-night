@@ -1,8 +1,8 @@
 "use client";
 
+import FallbackImage from "@/components/ui/FallbackImage";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Moon } from "lucide-react";
 import { Venue } from "@/lib/types";
 import { RecentCheckin, CrowdLevel, crowdLevelLabel } from "@/lib/checkin";
 import { VENUE_DETAIL_BACK_KEY } from "@/lib/storageKeys";
@@ -78,13 +78,14 @@ export default function PickerMatchCard({ venue, nearbyCount, onBack }: Props) {
 
       <div className="glass-card rounded-2xl overflow-hidden">
         <div className="relative w-full h-48">
-          {venue.imageUrl ? (
-            <img src={venue.imageUrl} alt={venue.name} className="w-full h-full object-cover" />
-          ) : (
-            <div className="w-full h-full bg-gradient-to-br from-zinc-800 via-zinc-900 to-black flex items-center justify-center">
-              <Moon className="text-accent" size={36} style={{ opacity: 0.5 }} fill="currentColor" stroke="none" aria-hidden />
-            </div>
-          )}
+          <FallbackImage
+            src={venue.imageUrl}
+            name={venue.name}
+            hints={{ kind: "venue", typeLabel: venue.type, tags: venue.tags, venueCategory: venue.venueCategory }}
+            alt={venue.name}
+            size="hero"
+            className="w-full h-full object-cover"
+          />
         </div>
 
         <div className="p-5 flex flex-col gap-4">

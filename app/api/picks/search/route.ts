@@ -107,8 +107,7 @@ export async function GET(request: Request) {
   const { data: ecand, error: eErr } = await supabaseAdmin
     .from("pending_events")
     .select(EVENT_COLUMNS)
-    .eq("status", "approved")
-    .not("image_url", "is", null);
+    .eq("status", "approved");
   if (eErr) return NextResponse.json({ error: eErr.message }, { status: 500 });
 
   const events: PromoterEvent[] = ((ecand ?? []) as PromoterEvent[])

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
 import { HappeningItem, formatStartLabel } from "@/lib/happening";
 import { haversineMiles, Coords } from "@/lib/geo";
@@ -10,6 +10,7 @@ import { getAnonId } from "@/lib/anon";
 import { useInView } from "@/lib/useInView";
 import CrowdPill from "@/components/ui/CrowdPill";
 import Tag from "@/components/ui/Tag";
+import FallbackImage from "@/components/ui/FallbackImage";
 
 interface Props {
   item: HappeningItem;
@@ -27,7 +28,6 @@ interface Props {
  */
 export default function HappeningCard({ item, userId, userCoords, showCrowd = false }: Props) {
   const { ref, inView } = useInView<HTMLDivElement>();
-  const [imgFailed, setImgFailed] = useState(false);
   const href = item.kind === "event" ? `/event/${item.id}` : `/venue/${item.id}`;
 
   useEffect(() => {
@@ -46,7 +46,6 @@ export default function HappeningCard({ item, userId, userCoords, showCrowd = fa
     item.kind === "event" ? [formatStartLabel(item), item.venueName].filter(Boolean).join(" · ") : null;
   const placeLine = [item.neighborhood, distance, item.closesLabel].filter(Boolean).join(" · ");
   const tags = [item.cover, ...item.tags].filter((t): t is string => !!t).slice(0, 3);
-  const showImage = !!item.imageUrl && !imgFailed;
 
   return (
     <div ref={ref} className="flex-none w-56 snap-start">
@@ -58,19 +57,12 @@ export default function HappeningCard({ item, userId, userCoords, showCrowd = fa
         className="block rounded-card bg-surface border border-line overflow-hidden active:scale-[0.98] transition-transform"
       >
         <div className="relative w-full h-36 bg-surface-2">
-          {showImage ? (
-            <img
-              src={item.imageUrl!}
-              alt=""
-              loading="lazy"
-              onError={() => setImgFailed(true)}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="w-full h-full flex items-end p-3 bg-gradient-to-br from-[#2a1747] via-[#5a1d4f] to-[#0f3b2a]">
-              <span className="text-card-title text-white/90 line-clamp-2">{item.title}</span>
-            </div>
-          )}
+          <FallbackImage
+            src={item.imageUrl}
+            name={item.title}
+            hints={{ kind: item.kind, tags: item.tags }}
+            className="w-full h-full object-cover"
+          />
           {showCrowd && item.crowd && (
             <CrowdPill
               level={item.crowd.level}

@@ -7,7 +7,7 @@ export interface PromoterEvent {
   venue_name: string
   venue_id: string | null
   neighborhood: string | null
-  image_url: string
+  image_url: string | null
   vibe_tags: string[] | null
   description: string | null
   price: string | null

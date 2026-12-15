@@ -1,15 +1,14 @@
 "use client";
 
+import FallbackImage from "@/components/ui/FallbackImage";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { SavedNightItem } from "@/lib/profileData";
+import { formatRelativeDay } from "@/lib/happening";
 
+/** "Tonight" / "Tomorrow" / "Sat" / "Sat, Jan 17". */
 function formatDateLabel(dateStr: string): string {
-  return new Date(`${dateStr}T00:00:00`).toLocaleDateString("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
+  return formatRelativeDay(dateStr);
 }
 
 export default function SavedNightsSection() {
@@ -54,17 +53,14 @@ export default function SavedNightsSection() {
               href={item.type === "event" ? `/event/${item.targetId}` : `/venue/${item.targetId}`}
               className="rounded-xl bg-white/[0.04] border border-card-border px-4 py-3 flex items-center gap-3 active:scale-[0.98] transition-transform"
             >
-              {item.imageUrl ? (
-                <img
-                  src={item.imageUrl}
-                  alt={item.name}
-                  className="w-12 h-12 rounded-lg object-contain bg-black/20 shrink-0"
-                />
-              ) : (
-                <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-zinc-800 via-zinc-900 to-black flex items-center justify-center shrink-0 text-lg" aria-hidden>
-                  🌙
-                </div>
-              )}
+              <FallbackImage
+                src={item.imageUrl}
+                name={item.name}
+                hints={{ kind: item.type === "event" ? "event" : "venue" }}
+                alt={item.name}
+                size="thumb"
+                className="w-12 h-12 rounded-lg object-cover shrink-0"
+              />
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-sm truncate">{item.name}</p>
                 <p className="text-xs text-muted truncate">

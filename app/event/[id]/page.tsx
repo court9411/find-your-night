@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { PendingEvent } from "@/lib/types";
 import { formatEventDateLine } from "@/lib/formatEventDate";
+import { getEffectiveDate } from "@/lib/recurrence";
+import { getTonightDateString } from "@/lib/cincyDate";
 import EventImage from "@/components/EventImage";
 import EventLikeShare from "@/components/EventLikeShare";
 import EventDetailTracker from "@/components/EventDetailTracker";
@@ -28,7 +30,9 @@ export default async function EventPage({ params }: PageProps) {
   }
 
   const e = event as PendingEvent;
-  const dateLine = formatEventDateLine(e.date, e.start_time);
+  // Recurring templates carry a stale anchor date — show the next real one.
+  const effectiveDate = (e.is_recurring ? getEffectiveDate(e, getTonightDateString()) : e.date) ?? e.date;
+  const dateLine = formatEventDateLine(effectiveDate, e.start_time, e.end_time);
 
   return (
     <main className="flex flex-col items-center min-h-screen px-6 py-12 gap-6">
@@ -40,15 +44,9 @@ export default async function EventPage({ params }: PageProps) {
         <SaveButton itemType="event" itemId={e.id as string} />
       </div>
 
-      {e.image_url && (
-        <div className="w-full max-w-md rounded-2xl overflow-hidden animate-fadeUp opacity-0">
-          <EventImage
-            src={e.image_url}
-            alt={e.event_name}
-            className="w-full h-auto block"
-          />
-        </div>
-      )}
+      <div className="w-full max-w-md rounded-2xl overflow-hidden animate-fadeUp opacity-0">
+        <EventImage src={e.image_url} alt={e.event_name} tags={e.vibe_tags} className="w-full h-auto block" />
+      </div>
 
       <div className="glass-card flex flex-col gap-3 w-full max-w-md border-accent/20 animate-fadeUp opacity-0">
         <div className="p-5 flex flex-col gap-3">
