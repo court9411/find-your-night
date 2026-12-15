@@ -15,12 +15,15 @@ function formatMinutesAgo(minutesAgo: number): string {
 
 export default function RightNowBlock({ venueId }: Props) {
   const [checkin, setCheckin] = useState<RecentCheckin | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     if (!venueId) {
       setCheckin(null);
+      setLoaded(false);
       return;
     }
+    setLoaded(false);
     let cancelled = false;
     fetch(`/api/checkins/recent?venueId=${venueId}`)
       .then((res) => (res.ok ? res.json() : { checkin: null }))
@@ -29,11 +32,25 @@ export default function RightNowBlock({ venueId }: Props) {
       })
       .catch(() => {
         if (!cancelled) setCheckin(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoaded(true);
       });
     return () => { cancelled = true; };
   }, [venueId]);
 
-  if (!checkin) return null;
+  if (!venueId || !loaded) return null;
+
+  // No report in the last 90 min (venue_checkins_recent) — say so plainly
+  // rather than hiding the block or showing an old crowd claim.
+  if (!checkin) {
+    return (
+      <div className="rounded-xl bg-surface-2 border border-line px-4 py-3">
+        <p className="text-[10px] uppercase tracking-widest font-bold text-muted">Right Now</p>
+        <p className="mt-1 text-sm text-muted">No recent reports. Check in to be the first tonight.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="rounded-xl bg-accent/10 border border-accent/20 px-4 py-3 flex flex-col gap-2">

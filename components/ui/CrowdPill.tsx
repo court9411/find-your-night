@@ -1,4 +1,6 @@
-import { CrowdLevel, crowdLevelLabel, LIVE_REPORT_MAX_MINUTES } from "@/lib/checkin";
+import { CrowdLevel, crowdLevelLabel, LIVE_REPORT_MAX_MINUTES, formatReportAge } from "@/lib/checkin";
+
+export { formatReportAge };
 
 // Literal class strings so Tailwind's JIT generates them.
 const DOT_CLASS: Record<CrowdLevel, string> = {
@@ -8,14 +10,6 @@ const DOT_CLASS: Record<CrowdLevel, string> = {
   empty: "bg-crowd-empty",
 };
 
-export function formatReportAge(minutesAgo: number): string {
-  const m = Math.max(0, Math.round(minutesAgo));
-  if (m < 1) return "just now";
-  if (m < 60) return `${m}m ago`;
-  const h = Math.floor(m / 60);
-  const rem = m % 60;
-  return rem === 0 ? `${h}h ago` : `${h}h ${rem}m ago`;
-}
 
 interface CrowdPillProps {
   level: CrowdLevel | null | undefined;

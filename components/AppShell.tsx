@@ -7,8 +7,9 @@ import { NAV_SPACE, TAB_ROUTES } from "@/lib/navConstants";
 
 // Tab routes that render their own header instead of the shared one:
 // /picker is a focused full-screen flow with its own close/back controls,
-// /results (Tonight) renders AppHeader itself with location + search.
-const OWN_HEADER_ROUTES = ["/picker", "/results"];
+// /results (Tonight) renders AppHeader itself with location + search,
+// /map is full-bleed with its own search overlay.
+const OWN_HEADER_ROUTES = ["/picker", "/results", "/map"];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();

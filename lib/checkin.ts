@@ -69,6 +69,16 @@ export const CROWD_LEVEL_PIN_COLORS: Record<CrowdLevel, string> = {
 // "Feed trust rules"): no crowd claim, show "No recent reports" instead.
 export const LIVE_REPORT_MAX_MINUTES = 90;
 
+/** "just now" / "12m ago" / "1h 5m ago". */
+export function formatReportAge(minutesAgo: number): string {
+  const m = Math.max(0, Math.round(minutesAgo));
+  if (m < 1) return "just now";
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return rem === 0 ? `${h}h ago` : `${h}h ${rem}m ago`;
+}
+
 export function crowdLevelPinColor(level: CrowdLevel | null | undefined): string {
   return level ? CROWD_LEVEL_PIN_COLORS[level] : NO_DATA_PIN_COLOR;
 }
@@ -90,6 +100,11 @@ export interface VenuePin {
   lng: number;
   crowdLevel: CrowdLevel | null;
   regularHours: RegularHours | null;
+  /** From the latest report in the last 90 min (venue_checkins_recent); null = no live report. */
+  minutesAgo: number | null;
+  /** Reported cover in dollars (0 = no cover); null = not reported. */
+  coverAmount: number | null;
+  musicTags: string[];
 }
 
 // Same 8-genre taxonomy as onboarding/profile music_prefs — must stay in

@@ -1,11 +1,10 @@
 import MapExplorer from "@/components/MapExplorer";
 
+// Full-bleed: no header, no title — the map fills everything above the
+// bottom nav (AppShell exposes the nav's height as --nav-space).
 export default function MapPage() {
   return (
-    <main className="flex flex-col min-h-screen">
-      <div className="px-5 pt-12 pb-4">
-        <h1 className="font-display font-extrabold text-3xl sm:text-4xl tracking-tight">Live Map</h1>
-      </div>
+    <main className="relative h-[calc(100dvh_-_var(--nav-space,0px))] overflow-hidden">
       <MapExplorer />
     </main>
   );
