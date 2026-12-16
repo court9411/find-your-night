@@ -26,6 +26,11 @@ import CheckInSheet from "@/components/checkin/CheckInSheet";
 import NearbyCheckInCard from "@/components/checkin/NearbyCheckInCard";
 import Toast from "@/components/ui/Toast";
 import { CheckinPosted, checkinPostedToast } from "@/lib/checkinPrompt";
+import { preloadLiveMap, takePins } from "@/lib/mapPreload";
+
+// Kick off the Maps script and the pins request as soon as this module
+// loads — before React mounts — so tiles and venues load side by side.
+preloadLiveMap();
 
 type Sheet =
   | { name: "closed" }
@@ -88,10 +93,9 @@ export default function MapExplorer() {
   const [pinsState, setPinsState] = useState<"loading" | "ok" | "error">("loading");
 
   function loadPins() {
-    return fetch("/api/venues/pins")
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
-      .then((data) => {
-        setVenues(data.venues ?? []);
+    return takePins()
+      .then((pins) => {
+        setVenues(pins);
         setPinsState("ok");
       })
       // A failed background refresh keeps the pins we have; only an empty
