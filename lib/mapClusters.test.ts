@@ -38,6 +38,16 @@ describe("map clustering", () => {
     expect(levelForHeat(cluster.heat)).toBeNull();
   });
 
+  it("never leaves two clusters closer than the radius", () => {
+    // Chain of points 15px apart: greedy seeding alone would leave
+    // neighboring clusters overlapping.
+    const pts = Array.from({ length: 8 }, (_, i) => ({ id: `p${i}`, x: i * 15, y: 0, heat: 0 }));
+    const out = clusterPoints(pts, 22);
+    for (let i = 0; i < out.length; i++)
+      for (let j = i + 1; j < out.length; j++) expect(Math.hypot(out[i].x - out[j].x, out[i].y - out[j].y)).toBeGreaterThanOrEqual(22);
+    expect(out.reduce((n, c) => n + c.members.length, 0)).toBe(8);
+  });
+
   it("stops clustering when zoomed in", () => {
     expect(clusterRadius(16)).toBe(0);
     expect(clusterRadius(12)).toBeGreaterThan(clusterRadius(15));

@@ -7,7 +7,7 @@ import { shortName } from "@/lib/shortName";
 import { VenuePin, crowdLevelPinColor, crowdLevelLabel, NO_DATA_PIN_COLOR } from "@/lib/checkin";
 import { Coords } from "@/lib/geo";
 import { MapFilter, estimateText, estimatedLevel, liveLevel, pinLabelDetail, pinMatchesFilter } from "@/lib/mapPins";
-import { clusterPoints, clusterRadius, crowdHeat, levelForHeat } from "@/lib/mapClusters";
+import { clusterBubbleSize, clusterPoints, clusterRadius, crowdHeat, levelForHeat } from "@/lib/mapClusters";
 
 interface Props {
   venues: VenuePin[];
@@ -156,8 +156,13 @@ function dotSize(zoom: number): number {
   return 5;
 }
 
-function labelText(pin: VenuePin): string {
+/** Estimate detail ("Usually busy") only from this zoom — below it the
+ *  longer pills crowd out every name. The dashed pill still marks them. */
+const ESTIMATE_LABEL_MIN_ZOOM = 16;
+
+function labelText(pin: VenuePin, zoom: number): string {
   const name = shortName(pin.name);
+  if (!liveLevel(pin) && zoom < ESTIMATE_LABEL_MIN_ZOOM) return name;
   const detail = pinLabelDetail(pin);
   return detail ? `${name} · ${detail}` : name;
 }
@@ -354,7 +359,7 @@ function createPinLayer(g: typeof google, map: google.maps.Map, onClick: (pin: V
         c.memberIds.forEach((id) => clustered.add(id));
         const hottest = levelForHeat(grp.heat);
         const n = grp.members.length;
-        const d = n < 10 ? 28 : n < 50 ? 32 : 36;
+        const d = clusterBubbleSize(zoom, n);
         c.root.style.display = "block";
         c.root.style.left = `${grp.x}px`;
         c.root.style.top = `${grp.y}px`;
@@ -415,7 +420,7 @@ function createPinLayer(g: typeof google, map: google.maps.Map, onClick: (pin: V
       for (const { pin, pinEls, screen } of candidates) {
         // The pin itself has to be in the open part of the map.
         if (screen.x < 0 || screen.x > viewW || screen.y < topInset || screen.y > viewH) continue;
-        const text = labelText(pin);
+        const text = labelText(pin, zoom);
         const w = measureLabel(text, pinEls.label);
         // Slide sideways to stay on screen, but keep the pill over its pin.
         const cx = Math.min(Math.max(screen.x, EDGE + w / 2), viewW - EDGE - w / 2);

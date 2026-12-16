@@ -36,14 +36,21 @@ export function levelForHeat(heat: number): CrowdLevel | null {
 }
 
 /**
- * Merge radius in px by zoom: none when zoomed in, only true overlaps at the
- * default zoom (15, 14px dots), wider as the map zooms out.
+ * Merge radius in px by zoom: none when zoomed in, tight at the default zoom
+ * (15), wider as the map zooms out. Always ≥ the bubble diameter at that
+ * zoom (clusterBubbleSize) so two bubbles can't sit on top of each other.
  */
 export function clusterRadius(zoom: number): number {
   if (zoom >= 16) return 0;
-  if (zoom >= 15) return 14;
-  if (zoom >= 14) return 22;
+  if (zoom >= 15) return 22;
+  if (zoom >= 14) return 28;
   return 40;
+}
+
+/** Bubble diameter: small at street zoom, a bit bigger for big counts. */
+export function clusterBubbleSize(zoom: number, count: number): number {
+  const base = zoom >= 15 ? 22 : 28;
+  return count < 10 ? base : count < 50 ? base + 4 : base + 8;
 }
 
 /**
@@ -70,12 +77,35 @@ export function clusterPoints(points: ClusterPoint[], radius: number): Cluster[]
         members.push(p);
       }
     }
-    out.push({
-      members,
-      x: members.reduce((s, m) => s + m.x, 0) / members.length,
-      y: members.reduce((s, m) => s + m.y, 0) / members.length,
-      heat: Math.max(...members.map((m) => m.heat)),
-    });
+    out.push(makeCluster(members));
+  }
+
+  // A cluster's center moves to its members' average, so two neighbors can
+  // end up closer than the radius — merge those until none overlap.
+  let merged = true;
+  while (merged) {
+    merged = false;
+    outer: for (let i = 0; i < out.length; i++) {
+      for (let j = i + 1; j < out.length; j++) {
+        const dx = out[i].x - out[j].x;
+        const dy = out[i].y - out[j].y;
+        if (dx * dx + dy * dy < r2) {
+          out[i] = makeCluster([...out[i].members, ...out[j].members]);
+          out.splice(j, 1);
+          merged = true;
+          break outer;
+        }
+      }
+    }
   }
   return out;
+}
+
+function makeCluster(members: ClusterPoint[]): Cluster {
+  return {
+    members,
+    x: members.reduce((s, m) => s + m.x, 0) / members.length,
+    y: members.reduce((s, m) => s + m.y, 0) / members.length,
+    heat: Math.max(...members.map((m) => m.heat)),
+  };
 }
