@@ -66,7 +66,11 @@ Crowd (always with a text label, never color alone):
   Busy       #FF9F1C  --crowd-busy
   Filling Up #2EE66B  --crowd-filling
   Empty      #8A8A9A  --crowd-empty
-  No recent report (or > 90 min old) → no dot, "No recent reports"
+  No recent report (or > 90 min old) → no crowd dot. Feed pills: "No recent reports".
+    Map + venue "Right now": invite instead — "Be the first to report tonight" + points + Check in.
+  Estimate (no live report; lib/busyness.ts BusynessProvider) → NEVER a crowd color:
+    hollow dashed ghost pin, "Usually busy around now", grouped under "Usually around now".
+    Crowd filter chips include estimates. Live map freshness: "Updated 12 min ago"
 
 Radius: tag 8 · thumb 12 · card 16 · sheet 24 (rounded-tag/-thumb/-card/-sheet)
 Spacing: Tailwind 4px scale; page gutter 20px (px-gutter)

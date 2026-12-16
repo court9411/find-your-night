@@ -1,11 +1,15 @@
 import { CrowdLevel, VenuePin, crowdLevelLabel, LIVE_REPORT_MAX_MINUTES, formatReportAge } from "@/lib/checkin";
+import { CHECKIN_POINTS } from "@/lib/checkinPoints";
+import { isVenueOpenNow } from "@/lib/venueHours";
 import { Coords, haversineMiles } from "@/lib/geo";
 
 /**
  * Live Map filters. Crowd chips use the four levels venue_checkins stores
  * (Packed / Busy / Filling Up / Empty — CLAUDE.md "Design direction"), not
- * a separate map-only scale. "No cover" = a live report of $0 cover; venues
- * have no stored cover field, so unreported venues never match it.
+ * a separate map-only scale. A crowd chip matches live reports AND estimates
+ * ("Usually busy around now"), listed separately so a chip never comes back
+ * empty just because nobody's reported yet. "No cover" = a live report of $0
+ * cover; venues have no stored cover field, so unreported venues never match.
  */
 export type MapFilter = "all" | CrowdLevel | "no_cover";
 
@@ -25,28 +29,76 @@ export function liveLevel(pin: VenuePin): CrowdLevel | null {
   return pin.crowdLevel;
 }
 
-export function pinMatchesFilter(pin: VenuePin, filter: MapFilter): boolean {
-  if (filter === "all") return true;
-  if (filter === "no_cover") return pin.minutesAgo != null && pin.coverAmount === 0;
-  return liveLevel(pin) === filter;
+/** Estimated level — only when there's no live report. Never a crowd claim. */
+export function estimatedLevel(pin: VenuePin): CrowdLevel | null {
+  if (liveLevel(pin)) return null;
+  return pin.estimate?.level ?? null;
 }
 
-/** "Busy · 12m ago" / null when there's no live report. */
+export function pinMatchesFilter(pin: VenuePin, filter: MapFilter): boolean {
+  if (filter === "all") return true;
+  if (filter === "no_cover") return !!liveLevel(pin) && pin.coverAmount === 0;
+  return liveLevel(pin) === filter || estimatedLevel(pin) === filter;
+}
+
+/** "Updated just now" / "Updated 12 min ago" / "Updated 1 hr 5 min ago". */
+export function updatedAgo(minutesAgo: number): string {
+  const m = Math.max(0, Math.round(minutesAgo));
+  if (m < 1) return "Updated just now";
+  if (m < 60) return `Updated ${m} min ago`;
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return rem === 0 ? `Updated ${h} hr ago` : `Updated ${h} hr ${rem} min ago`;
+}
+
+/** "Busy · Updated 12 min ago" / null when there's no live report. */
 export function crowdText(pin: VenuePin): string | null {
   const level = liveLevel(pin);
   if (!level) return null;
-  return pin.minutesAgo != null ? `${crowdLevelLabel(level)} · ${formatReportAge(pin.minutesAgo)}` : crowdLevelLabel(level);
+  return pin.minutesAgo != null ? `${crowdLevelLabel(level)} · ${updatedAgo(pin.minutesAgo)}` : crowdLevelLabel(level);
 }
 
+/** "Usually busy around now" / "Usually quiet around now" / null. */
+export function estimateText(pin: VenuePin): string | null {
+  const level = estimatedLevel(pin);
+  if (!level) return null;
+  return `Usually ${level === "empty" ? "quiet" : crowdLevelLabel(level).toLowerCase()} around now`;
+}
+
+/** Short form for map pin labels: "Usually busy". */
+export function estimateShortText(pin: VenuePin): string | null {
+  const level = estimatedLevel(pin);
+  if (!level) return null;
+  return `Usually ${level === "empty" ? "quiet" : crowdLevelLabel(level).toLowerCase()}`;
+}
+
+/** Map pin label tail: "Busy · Updated 12m ago", "Usually busy", or null. */
+export function pinLabelDetail(pin: VenuePin): string | null {
+  const level = liveLevel(pin);
+  if (level) return pin.minutesAgo != null ? `${crowdLevelLabel(level)} · Updated ${formatReportAge(pin.minutesAgo)}` : crowdLevelLabel(level);
+  return estimateShortText(pin);
+}
+
+export const FIRST_REPORT_TEXT = "Be the first to report tonight";
+export const FIRST_REPORT_POINTS_TEXT = `+${CHECKIN_POINTS} pts`;
+
 export function coverText(pin: VenuePin): string | null {
-  if (pin.minutesAgo == null || pin.coverAmount == null) return null;
+  if (!liveLevel(pin) || pin.coverAmount == null) return null;
   return pin.coverAmount === 0 ? "No cover" : `$${Math.round(pin.coverAmount)} cover`;
 }
 
-/** Row meta: "Busy · 12m ago · $10 cover · Hip-Hop" or "No recent reports". */
-export function pinMetaLine(pin: VenuePin): string {
+/**
+ * Row meta: "Busy · Updated 12 min ago · $10 cover · Hip-Hop", or the
+ * estimate ("Usually busy around now"), or an invite to report.
+ */
+export function pinMetaLine(pin: VenuePin, now: Date = new Date()): string {
   const crowd = crowdText(pin);
-  if (!crowd) return "No recent reports";
+  if (!crowd) {
+    const estimate = estimateText(pin);
+    if (estimate) return estimate;
+    // Don't invite a report from a venue we know is closed.
+    return isVenueOpenNow(pin.regularHours, now) === false ? "Closed now" : FIRST_REPORT_TEXT;
+  }
   const music = pin.musicTags.slice(0, 2).join(", ");
   return [crowd, coverText(pin), music || null].filter(Boolean).join(" · ");
 }
@@ -56,19 +108,20 @@ export interface NearbyPin {
   distanceMi: number;
 }
 
+/** 0 = live report, 1 = estimate, 2 = nothing yet. */
+export function pinTier(pin: VenuePin): 0 | 1 | 2 {
+  if (liveLevel(pin)) return 0;
+  return estimatedLevel(pin) ? 1 : 2;
+}
+
 /**
- * Nearby list order: venues with a live report first (that's what people
- * open the map for), then everything else — each group nearest-first.
+ * Nearby list order: live reports first (that's what people open the map
+ * for), then estimates, then everything else — each group nearest-first.
  */
 export function nearbyPins(pins: VenuePin[], from: Coords, limit = 30): NearbyPin[] {
   return pins
     .map((pin) => ({ pin, distanceMi: haversineMiles(from, { lat: pin.lat, lng: pin.lng }) }))
-    .sort((a, b) => {
-      const liveA = liveLevel(a.pin) ? 0 : 1;
-      const liveB = liveLevel(b.pin) ? 0 : 1;
-      if (liveA !== liveB) return liveA - liveB;
-      return a.distanceMi - b.distanceMi;
-    })
+    .sort((a, b) => pinTier(a.pin) - pinTier(b.pin) || a.distanceMi - b.distanceMi)
     .slice(0, limit);
 }
 

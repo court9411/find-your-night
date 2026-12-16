@@ -1,5 +1,6 @@
 import { MUSIC_OPTIONS as MUSIC_TAG_OPTIONS } from "@/lib/preferenceOptions";
 import { RegularHours } from "@/lib/venueHours";
+import type { BusynessEstimate } from "@/lib/busyness";
 
 export type CrowdLevel = "empty" | "filling_up" | "busy" | "packed";
 
@@ -102,11 +103,14 @@ export interface VenuePin {
   lng: number;
   crowdLevel: CrowdLevel | null;
   regularHours: RegularHours | null;
-  /** From the latest report in the last 90 min (venue_checkins_recent); null = no live report. */
+  /** Minutes since the latest check-in (get_venue_live_density.last_checkin_at,
+   *  ≤90 min, hidden reports skipped); null = no live report. */
   minutesAgo: number | null;
   /** Reported cover in dollars (0 = no cover); null = not reported. */
   coverAmount: number | null;
   musicTags: string[];
+  /** Typical crowd for now — only when there's no live report. Never shown as a report. */
+  estimate: BusynessEstimate | null;
 }
 
 // Same 8-genre taxonomy as onboarding/profile music_prefs — must stay in
@@ -134,4 +138,5 @@ export interface LiveDensityVenue {
   live_score: number;
   checkin_count: number;
   confidence_tier: "live" | "none";
+  last_checkin_at: string | null;
 }

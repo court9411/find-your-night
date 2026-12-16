@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { VenuePin } from "./checkin";
-import { pinMatchesFilter, pinMetaLine, nearbyPins, liveLevel, NIGHTLIFE_CENTER } from "./mapPins";
+import {
+  pinMatchesFilter,
+  pinMetaLine,
+  nearbyPins,
+  liveLevel,
+  estimatedLevel,
+  pinLabelDetail,
+  updatedAgo,
+  FIRST_REPORT_TEXT,
+  NIGHTLIFE_CENTER,
+} from "./mapPins";
 
 function pin(over: Partial<VenuePin>): VenuePin {
   return {
@@ -14,6 +24,7 @@ function pin(over: Partial<VenuePin>): VenuePin {
     minutesAgo: null,
     coverAmount: null,
     musicTags: [],
+    estimate: null,
     ...over,
   };
 }
@@ -35,20 +46,58 @@ describe("Live Map pins", () => {
     expect(pinMatchesFilter(unknown, "all")).toBe(true);
   });
 
-  it("writes the row line, or 'No recent reports'", () => {
+  it("writes the row line, the estimate, or an invite to report", () => {
     expect(pinMetaLine(pin({ crowdLevel: "packed", minutesAgo: 12, coverAmount: 10, musicTags: ["Hip-Hop"] }))).toBe(
-      "Packed · 12m ago · $10 cover · Hip-Hop"
+      "Packed · Updated 12 min ago · $10 cover · Hip-Hop"
     );
     expect(pinMetaLine(pin({ crowdLevel: "filling_up", minutesAgo: 5, coverAmount: 0 }))).toBe(
-      "Filling Up · 5m ago · No cover"
+      "Filling Up · Updated 5 min ago · No cover"
     );
-    expect(pinMetaLine(pin({}))).toBe("No recent reports");
+    expect(pinMetaLine(pin({ estimate: { level: "busy", source: "heuristic" } }))).toBe("Usually busy around now");
+    expect(pinMetaLine(pin({ estimate: { level: "empty", source: "heuristic" } }))).toBe("Usually quiet around now");
+    expect(pinMetaLine(pin({}))).toBe(FIRST_REPORT_TEXT);
   });
 
-  it("lists live spots first, then nearest", () => {
+  it("says Closed now instead of inviting a report at a closed venue", () => {
+    // Open Mon 17:00–23:00 only; ask on a Wednesday afternoon (Cincinnati time).
+    const closed = pin({ regularHours: { periods: [{ open: { day: 1, hour: 17, minute: 0 }, close: { day: 1, hour: 23, minute: 0 } }] } });
+    expect(pinMetaLine(closed, new Date("2026-12-16T20:00:00Z"))).toBe("Closed now");
+  });
+
+  it("formats freshness as 'Updated X ago'", () => {
+    expect(updatedAgo(0)).toBe("Updated just now");
+    expect(updatedAgo(12)).toBe("Updated 12 min ago");
+    expect(updatedAgo(65)).toBe("Updated 1 hr 5 min ago");
+    expect(pinLabelDetail(pin({ crowdLevel: "busy", minutesAgo: 12 }))).toBe("Busy · Updated 12m ago");
+  });
+
+  it("never treats an estimate as a live report", () => {
+    const est = pin({ estimate: { level: "busy", source: "heuristic" } });
+    expect(liveLevel(est)).toBeNull();
+    expect(estimatedLevel(est)).toBe("busy");
+    expect(pinLabelDetail(est)).toBe("Usually busy");
+    // A live report wins over any estimate.
+    const live = pin({ crowdLevel: "empty", minutesAgo: 4, estimate: { level: "busy", source: "heuristic" } });
+    expect(estimatedLevel(live)).toBeNull();
+  });
+
+  it("crowd chips include estimates, no-cover only counts live reports", () => {
+    const est = pin({ estimate: { level: "busy", source: "heuristic" }, coverAmount: 0 });
+    expect(pinMatchesFilter(est, "busy")).toBe(true);
+    expect(pinMatchesFilter(est, "packed")).toBe(false);
+    expect(pinMatchesFilter(est, "no_cover")).toBe(false);
+  });
+
+  it("lists live spots first, then estimates, then nearest", () => {
     const far = pin({ id: "far", lat: NIGHTLIFE_CENTER.lat + 0.05 });
     const near = pin({ id: "near" });
     const liveFar = pin({ id: "liveFar", lat: NIGHTLIFE_CENTER.lat + 0.08, crowdLevel: "busy", minutesAgo: 3 });
-    expect(nearbyPins([far, near, liveFar], NIGHTLIFE_CENTER).map((r) => r.pin.id)).toEqual(["liveFar", "near", "far"]);
+    const estFar = pin({ id: "estFar", lat: NIGHTLIFE_CENTER.lat + 0.07, estimate: { level: "filling_up", source: "heuristic" } });
+    expect(nearbyPins([far, near, estFar, liveFar], NIGHTLIFE_CENTER).map((r) => r.pin.id)).toEqual([
+      "liveFar",
+      "estFar",
+      "near",
+      "far",
+    ]);
   });
 });

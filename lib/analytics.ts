@@ -29,6 +29,7 @@ type EventName =
   | "map_opened"
   | "map_filter_changed"
   | "map_pin_tapped"
+  | "map_report_first_tapped"
   | "checkin_started"
   | "checkin_completed"
   | "picker_completed"

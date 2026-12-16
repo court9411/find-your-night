@@ -62,7 +62,8 @@ Keep the dark neon identity, make it content-first. **This section supersedes th
 - Background `#09090F`, card surface `#14141D`, borders `#262633`
 - Primary green `#2EE66B`: CTAs and active states **only**
 - Neon pink `#FF4FD8`: brand accent (logo / hero word), not body UI
-- Crowd uses the 4 levels `venue_checkins.crowd_level` already stores: Packed `#FF3B57`, Busy `#FF9F1C`, Filling Up `#2EE66B`, Empty `#8A8A9A`; no recent report = no dot, "No recent reports" text. **Always paired with a text label**, never color alone. (Crowd dots are the one allowed non-CTA use of green.)
+- Crowd uses the 4 levels `venue_checkins.crowd_level` already stores: Packed `#FF3B57`, Busy `#FF9F1C`, Filling Up `#2EE66B`, Empty `#8A8A9A`; no recent report = no crowd dot ("No recent reports" on feed pills; on the map and venue "Right now", an invite: "Be the first to report tonight" + points + Check in). **Always paired with a text label**, never color alone. (Crowd dots are the one allowed non-CTA use of green.)
+- Estimated busyness (no live report; `lib/busyness.ts` `BusynessProvider`, heuristic now, BestTime later) **never uses a crowd color**: hollow dashed ghost pin, "Usually busy around now", own "Usually" group in lists. Crowd filter chips include estimates.
 - Secondary text `#B9B9C7` or lighter on dark
 - Two typefaces max: display for headings, clean sans for UI. Neon script only for logo/hero word. No wide sci-fi display font.
 - No decorative stars/sparkles. Real flyer/photo imagery carries the color.
@@ -71,7 +72,7 @@ Keep the dark neon identity, make it content-first. **This section supersedes th
 ## Feed trust rules (the feed never lies, never looks broken)
 - "Live right now" = open/on now or starting within 60 min, using real start/end times in the venue's timezone. Recurring events only on their actual day.
 - Expired events never render.
-- Check-in reports older than 90 min don't count as live — show "No recent reports", not a stale crowd claim.
+- Check-in reports older than 90 min don't count as live — no stale crowd claim. Reported-away check-ins (`hidden`) never count. An estimate is never presented as a report.
 - Hide any section with fewer than 2 quality items. A thin rail reads as broken.
 - Images never block an event or venue from showing. No image, or an image that fails to load → designed gradient tile with the name, styled per category (`components/ui/FallbackImage.tsx` + `lib/fallbackImages.ts`). Every venue/event image renders through `FallbackImage`. Never a broken-image icon or empty box.
 - Venue photos from Google (`lh3.googleusercontent.com`) expire after a while — never treat a stored Google photo URL as permanent; always render through the fallback.

@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { loadGoogleMaps } from "@/lib/googleMaps";
 import { DARK_MAP_STYLE, MAP_BACKGROUND } from "@/lib/mapStyle";
 import { shortName } from "@/lib/shortName";
-import { VenuePin, crowdLevelPinColor, crowdLevelLabel } from "@/lib/checkin";
+import { VenuePin, crowdLevelPinColor, crowdLevelLabel, NO_DATA_PIN_COLOR } from "@/lib/checkin";
 import { Coords } from "@/lib/geo";
-import { MapFilter, crowdText, liveLevel, pinMatchesFilter } from "@/lib/mapPins";
+import { MapFilter, estimateText, estimatedLevel, liveLevel, pinLabelDetail, pinMatchesFilter } from "@/lib/mapPins";
 
 interface Props {
   venues: VenuePin[];
@@ -32,6 +32,7 @@ interface Props {
  * Full-bleed Live Map. Pins are drawn by one custom overlay (PinLayer)
  * instead of stock markers so each can carry a name label pill:
  * - dot color = crowd level from a ≤90-min report; neutral = no report
+ * - estimate ("Usually busy") = hollow dashed ghost, never a crowd color
  * - labels: reported spots from zoom 14, every spot from zoom 15 (the
  *   default). A label is only drawn where it fits: fully on screen, below
  *   the floating controls, not over another label and not over another
@@ -134,7 +135,7 @@ interface PinLayerApi {
 const HIT_SIZE = 44; // px — tap target per pin, per CLAUDE.md
 const LABEL_HEIGHT = 24;
 const LABEL_GAP = 4;
-const LABEL_MAX_WIDTH = 200;
+const LABEL_MAX_WIDTH = 230;
 const LABEL_PAD_X = 10; // matches the pill's horizontal padding
 const LABEL_SPACING = 4; // min px between two labels
 const DOT_CLEARANCE = 3; // min px between a label and another spot's dot
@@ -154,8 +155,8 @@ function dotSize(zoom: number): number {
 
 function labelText(pin: VenuePin): string {
   const name = shortName(pin.name);
-  const crowd = crowdText(pin);
-  return crowd ? `${name} · ${crowd}` : name;
+  const detail = pinLabelDetail(pin);
+  return detail ? `${name} · ${detail}` : name;
 }
 
 /** Pill width as rendered: measured text (in the label's real font) + padding, capped. */
@@ -280,13 +281,18 @@ function createPinLayer(g: typeof google, map: google.maps.Map, onClick: (pin: V
 
         const matches = pinMatchesFilter(pin, filter);
         const level = liveLevel(pin);
-        pinEls.root.style.opacity = matches ? "1" : "0.25";
+        const estimated = !level && !!estimatedLevel(pin);
+        pinEls.root.style.opacity = matches ? (estimated ? "0.8" : "1") : "0.25";
         pinEls.root.style.zIndex = matches ? (level ? "2" : "1") : "0";
         pinEls.dot.style.width = `${size}px`;
         pinEls.dot.style.height = `${size}px`;
-        pinEls.dot.style.background = level ? crowdLevelPinColor(level) : "#4A4A58";
+        // Estimate: hollow + dashed so it can never be mistaken for a report.
+        pinEls.dot.style.background = level ? crowdLevelPinColor(level) : estimated ? "rgba(9,9,15,0.6)" : NO_DATA_PIN_COLOR;
         pinEls.dot.style.borderColor = level ? "#09090F" : NEUTRAL_RING;
+        pinEls.dot.style.borderStyle = estimated ? "dashed" : "solid";
         pinEls.label.style.display = "none";
+        pinEls.label.style.borderStyle = estimated ? "dashed" : "solid";
+        pinEls.label.style.color = estimated ? "#B9B9C7" : "#fff";
 
         onScreen.push({ pin, pinEls, screen, matches, level });
         if (matches) {
@@ -358,9 +364,14 @@ function createPinLayer(g: typeof google, map: google.maps.Map, onClick: (pin: V
           els.set(pin.id, pinEls);
         }
         const level = liveLevel(pin);
+        const estimate = estimateText(pin);
         pinEls.button.setAttribute(
           "aria-label",
-          level ? `${pin.name}, ${crowdLevelLabel(level)}` : `${pin.name}, no recent reports`
+          level
+            ? `${pin.name}, ${crowdLevelLabel(level)}`
+            : estimate
+              ? `${pin.name}, ${estimate.toLowerCase()} (estimate, no live reports)`
+              : `${pin.name}, no reports yet tonight`
         );
       }
       els.forEach((pinEls, id) => {

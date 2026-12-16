@@ -2,7 +2,7 @@
 
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { formatMiles } from "@/lib/feedFormat";
-import { NearbyPin, liveLevel, pinMetaLine } from "@/lib/mapPins";
+import { FIRST_REPORT_POINTS_TEXT, FIRST_REPORT_TEXT, NearbyPin, liveLevel, pinMetaLine, pinTier } from "@/lib/mapPins";
 import { VenuePin, crowdLevelPinColor } from "@/lib/checkin";
 
 /** Collapsed height without a header card — the map ends at the peek so
@@ -24,6 +24,10 @@ interface Props {
   empty?: ReactNode;
   /** Reports the collapsed height so the map can end where the sheet starts. */
   onPeekChange?: (px: number) => void;
+  /** No live reports around: show "Be the first to report tonight" with an
+   *  inline Check in that calls this. Omit to hide the invite (e.g. while
+   *  the "You're near X" card is already asking). */
+  onReportFirst?: () => void;
 }
 
 /**
@@ -31,7 +35,7 @@ interface Props {
  * handle drags (or taps) between a peek and ~60% of the screen. Lists
  * nearby spots — live reports first, then nearest.
  */
-export default function NearbySheet({ rows, showDistance, onSelect, header, empty, onPeekChange }: Props) {
+export default function NearbySheet({ rows, showDistance, onSelect, header, empty, onPeekChange, onReportFirst }: Props) {
   const [expanded, setExpanded] = useState(false);
   const topRef = useRef<HTMLDivElement>(null);
   const [peek, setPeek] = useState(SHEET_PEEK_PX);
@@ -105,21 +109,43 @@ export default function NearbySheet({ rows, showDistance, onSelect, header, empt
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line" aria-hidden />
         <div className="flex items-baseline justify-between">
           <h2 className="text-section">Nearby</h2>
-          <span className="text-meta text-muted">
-            {liveCount > 0 ? `${liveCount} with live reports` : "No live reports yet"}
-          </span>
+          {liveCount > 0 && <span className="text-meta text-muted">{liveCount} with live reports</span>}
         </div>
       </div>
+      {liveCount === 0 && onReportFirst && (
+        <div className="mx-gutter mb-2 flex items-center gap-3 rounded-card border border-accent/40 bg-accent/10 p-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-bold leading-snug">{FIRST_REPORT_TEXT}</p>
+            <p className="text-meta font-semibold text-accent">{FIRST_REPORT_POINTS_TEXT} for the first check-in</p>
+          </div>
+          <button
+            type="button"
+            onClick={onReportFirst}
+            className="h-11 shrink-0 rounded-full bg-accent px-4 text-[14px] font-bold text-black active:scale-95 transition-transform"
+          >
+            Check in
+          </button>
+        </div>
+      )}
       {header}
       </div>
 
       <div className={`flex-1 min-h-0 ${expanded ? "overflow-y-auto" : "overflow-hidden"} overscroll-contain`}>
         {rows.length === 0 && empty}
         <ul className="flex flex-col pb-4">
-          {rows.map(({ pin, distanceMi }) => {
+          {rows.map(({ pin, distanceMi }, i) => {
             const level = liveLevel(pin);
+            const estimated = pinTier(pin) === 1;
+            // Estimates are grouped under their own heading so they never
+            // read as part of the live list.
+            const firstEstimate = estimated && (i === 0 || pinTier(rows[i - 1].pin) !== 1);
             return (
               <li key={pin.id}>
+                {firstEstimate && (
+                  <p className="px-gutter pt-3 pb-1 text-[12px] font-semibold uppercase tracking-wider text-muted">
+                    Usually around now · estimate
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={() => onSelect(pin)}
@@ -127,9 +153,11 @@ export default function NearbySheet({ rows, showDistance, onSelect, header, empt
                 >
                   <span
                     aria-hidden
-                    className="w-3 h-3 rounded-full shrink-0 border-2"
+                    className={`w-3 h-3 rounded-full shrink-0 border-2 ${estimated ? "border-dashed" : ""}`}
                     style={{
-                      background: crowdLevelPinColor(level),
+                      // Live = crowd color. Estimate = hollow dashed ghost (no
+                      // crowd color, ever). Nothing = dim neutral.
+                      background: level ? crowdLevelPinColor(level) : estimated ? "transparent" : crowdLevelPinColor(null),
                       borderColor: level ? "transparent" : "#8A8A9A",
                     }}
                   />

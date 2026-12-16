@@ -14,6 +14,8 @@ interface Props {
   refreshKey?: number;
   onCheckIn: (venue: { id: string; name: string; neighborhood: string | null }) => void;
   className?: string;
+  /** Fires when the card appears/disappears (the map hides its own invite while this asks). */
+  onVisibleChange?: (visible: boolean) => void;
 }
 
 // ~11m of lat/lng — small GPS jitter shouldn't refetch.
@@ -24,7 +26,7 @@ const round = (n: number) => Math.round(n * 10000) / 10000;
  * After posting it becomes "You reported: Busy · 4m ago" with Update.
  * Dismissing hides it for that venue for the rest of the night.
  */
-export default function NearbyCheckInCard({ coords, refreshKey = 0, onCheckIn, className = "" }: Props) {
+export default function NearbyCheckInCard({ coords, refreshKey = 0, onCheckIn, className = "", onVisibleChange }: Props) {
   const [data, setData] = useState<CheckinPromptData | null>(null);
   const [dismissedId, setDismissedId] = useState<string | null>(null);
   const [, setTick] = useState(0);
@@ -55,7 +57,12 @@ export default function NearbyCheckInCard({ coords, refreshKey = 0, onCheckIn, c
   }, []);
 
   const venue = data?.venue;
-  if (!venue || dismissedId === venue.id || isPromptDismissed(venue.id)) return null;
+  const visible = !!venue && dismissedId !== venue.id && !isPromptDismissed(venue.id);
+  useEffect(() => {
+    onVisibleChange?.(visible);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+  if (!venue || !visible) return null;
 
   function dismiss() {
     if (!venue) return;

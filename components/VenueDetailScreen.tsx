@@ -206,7 +206,7 @@ function VenueDetailScreenBody({
           </p>
         </div>
 
-        <RightNowBlock venueId={venue.id} />
+        <RightNowBlock venueId={venue.id} onCheckIn={onCheckIn} />
         <VisitorInsightsCard venueId={venue.id} />
         <CheckedInTonight venueId={venue.id} />
 

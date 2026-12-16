@@ -65,6 +65,7 @@ export default function MapExplorer() {
   const [peekPx, setPeekPx] = useState(SHEET_PEEK_PX);
   const [toast, setToast] = useState<string | null>(null);
   const [promptRefresh, setPromptRefresh] = useState(0);
+  const [nearbyPromptShown, setNearbyPromptShown] = useState(false);
   const userMovedMap = useRef(false);
   // Map labels stay below the floating search + chips (and any card under them).
   const topOverlayRef = useRef<HTMLDivElement>(null);
@@ -156,7 +157,7 @@ export default function MapExplorer() {
     setVenues((prev) =>
       prev.map((v) =>
         v.id === result.venueId
-          ? { ...v, crowdLevel: result.crowdLevel, minutesAgo: 0, coverAmount: result.coverAmount, musicTags: result.musicTags }
+          ? { ...v, crowdLevel: result.crowdLevel, minutesAgo: 0, coverAmount: result.coverAmount, musicTags: result.musicTags, estimate: null }
           : v
       )
     );
@@ -319,11 +320,20 @@ export default function MapExplorer() {
           )
         }
         onPeekChange={setPeekPx}
+        onReportFirst={
+          pinsState === "ok" && !nearbyPromptShown
+            ? () => {
+                track("map_report_first_tapped");
+                setSheet({ name: "picker" });
+              }
+            : undefined
+        }
         header={
           <NearbyCheckInCard
             coords={userLocation}
             refreshKey={promptRefresh}
             onCheckIn={(venue) => setSheet({ name: "checkin", venue })}
+            onVisibleChange={setNearbyPromptShown}
             className="mx-gutter mb-2"
           />
         }
