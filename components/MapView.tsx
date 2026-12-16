@@ -7,6 +7,7 @@ import { shortName } from "@/lib/shortName";
 import { VenuePin, crowdLevelPinColor, crowdLevelLabel, NO_DATA_PIN_COLOR } from "@/lib/checkin";
 import { Coords } from "@/lib/geo";
 import { MapFilter, estimateText, estimatedLevel, liveLevel, pinLabelDetail, pinMatchesFilter } from "@/lib/mapPins";
+import { clusterPoints, clusterRadius, crowdHeat, levelForHeat } from "@/lib/mapClusters";
 
 interface Props {
   venues: VenuePin[];
@@ -38,8 +39,10 @@ interface Props {
  *   the floating controls, not over another label and not over another
  *   spot's dot. Reported (freshest first) spots win the space, then the
  *   spots nearest the middle of the map. Names are shortened for labels.
- * - zoomed out, dots shrink instead of cluttering
- * - filtered-out pins dim and lose their label
+ * - zoomed out, dots shrink instead of cluttering; overlapping dots merge
+ *   into a count bubble ringed in the hottest live crowd color inside it
+ *   (tap = zoom in). Clustered pins carry no label.
+ * - filtered-out pins dim and lose their label (hidden when zoomed out)
  */
 export default function MapView({
   venues,
@@ -232,6 +235,52 @@ function createPinLayer(g: typeof google, map: google.maps.Map, onClick: (pin: V
     return { root, button, dot, label };
   }
 
+  // Cluster bubbles, pooled and reused across draws.
+  interface ClusterEls {
+    root: HTMLDivElement;
+    button: HTMLButtonElement;
+    bubble: HTMLSpanElement;
+    memberIds: string[];
+  }
+  const clusterPool: ClusterEls[] = [];
+
+  function zoomToMembers(ids: string[]) {
+    const members = ids.map((id) => pinById.get(id)).filter((p): p is VenuePin => !!p);
+    if (members.length === 0) return;
+    const b = new g.maps.LatLngBounds();
+    members.forEach((p) => b.extend({ lat: p.lat, lng: p.lng }));
+    const ne = b.getNorthEast();
+    const sw = b.getSouthWest();
+    if (ne.equals(sw)) {
+      map.panTo(ne);
+      map.setZoom(Math.min((map.getZoom() ?? 13) + 2, 18));
+    } else {
+      map.fitBounds(b, 64);
+    }
+  }
+
+  function clusterEl(i: number): ClusterEls {
+    if (clusterPool[i]) return clusterPool[i];
+    const root = document.createElement("div");
+    root.style.cssText = "position:absolute;width:0;height:0;z-index:3;";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.style.cssText = `position:absolute;left:${-HIT_SIZE / 2}px;top:${-HIT_SIZE / 2}px;width:${HIT_SIZE}px;height:${HIT_SIZE}px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;padding:0;cursor:pointer;`;
+    const bubble = document.createElement("span");
+    bubble.style.cssText =
+      "display:flex;align-items:center;justify-content:center;border-radius:9999px;background:#14141D;color:#fff;font-size:12px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,0.5);box-sizing:border-box;";
+    button.appendChild(bubble);
+    const entry: ClusterEls = { root, button, bubble, memberIds: [] };
+    button.addEventListener("click", (e) => {
+      e.stopPropagation();
+      zoomToMembers(entry.memberIds);
+    });
+    root.appendChild(button);
+    container.appendChild(root);
+    clusterPool[i] = entry;
+    return entry;
+  }
+
   class PinLayer extends g.maps.OverlayView {
     onAdd() {
       this.getPanes()?.overlayMouseTarget.appendChild(container);
@@ -262,26 +311,79 @@ function createPinLayer(g: typeof google, map: google.maps.Map, onClick: (pin: V
       const midX = viewW / 2;
       const midY = topInset + (viewH - topInset) / 2;
 
-      // Pass 1: position every pin and collect the dots labels must avoid.
-      const onScreen: { pin: VenuePin; pinEls: PinEls; screen: google.maps.Point; matches: boolean; level: ReturnType<typeof liveLevel> }[] = [];
-      const dots: { id: string; rect: Rect }[] = [];
+      // Pass 1: project every pin; cull off-screen ones.
+      interface Item {
+        pin: VenuePin;
+        pinEls: PinEls;
+        pt: google.maps.Point;
+        screen: google.maps.Point;
+        matches: boolean;
+        level: ReturnType<typeof liveLevel>;
+        estimated: boolean;
+      }
+      const items: Item[] = [];
       for (const pin of pins) {
         const pinEls = els.get(pin.id);
         if (!pinEls) continue;
         const latLng = new g.maps.LatLng(pin.lat, pin.lng);
         const pt = projection.fromLatLngToDivPixel(latLng);
         const screen = projection.fromLatLngToContainerPixel(latLng);
-        if (!pt || !screen || pt.x < minX || pt.x > maxX || pt.y < minY || pt.y > maxY) {
+        const matches = pinMatchesFilter(pin, filter);
+        // Zoomed out, filtered-out pins are just noise under the clusters.
+        if (!pt || !screen || pt.x < minX || pt.x > maxX || pt.y < minY || pt.y > maxY || (!matches && zoom < 15)) {
+          pinEls.root.style.display = "none";
+          continue;
+        }
+        const level = liveLevel(pin);
+        items.push({ pin, pinEls, pt, screen, matches, level, estimated: !level && !!estimatedLevel(pin) });
+      }
+
+      // Pass 2: merge overlapping matching pins into clusters.
+      const dots: { id: string; rect: Rect }[] = [];
+      const clustered = new Set<string>();
+      const byId = new Map(items.map((it) => [it.pin.id, it]));
+      const groups = clusterPoints(
+        items.filter((it) => it.matches).map((it) => ({ id: it.pin.id, x: it.pt.x, y: it.pt.y, heat: crowdHeat(it.level) })),
+        clusterRadius(zoom)
+      );
+      let used = 0;
+      for (const grp of groups) {
+        if (grp.members.length < 2) continue;
+        const c = clusterEl(used++);
+        c.memberIds = grp.members.map((m) => m.id);
+        c.memberIds.forEach((id) => clustered.add(id));
+        const hottest = levelForHeat(grp.heat);
+        const n = grp.members.length;
+        const d = n < 10 ? 28 : n < 50 ? 32 : 36;
+        c.root.style.display = "block";
+        c.root.style.left = `${grp.x}px`;
+        c.root.style.top = `${grp.y}px`;
+        c.bubble.style.width = `${d}px`;
+        c.bubble.style.height = `${d}px`;
+        // Ring = hottest LIVE report inside; neutral when nobody's reported.
+        c.bubble.style.border = hottest ? `3px solid ${crowdLevelPinColor(hottest)}` : `2px solid ${NEUTRAL_RING}`;
+        c.bubble.textContent = String(n);
+        c.button.setAttribute(
+          "aria-label",
+          `${n} spots here${hottest ? `, hottest live report: ${crowdLevelLabel(hottest)}` : ", no live reports"}. Zoom in`
+        );
+        // Labels must not cover a cluster either.
+        const sx = grp.members.reduce((acc, m) => acc + (byId.get(m.id)?.screen.x ?? 0), 0) / n;
+        const sy = grp.members.reduce((acc, m) => acc + (byId.get(m.id)?.screen.y ?? 0), 0) / n;
+        dots.push({ id: `cluster-${used}`, rect: { x1: sx - d / 2, y1: sy - d / 2, x2: sx + d / 2, y2: sy + d / 2 } });
+      }
+      for (let i = used; i < clusterPool.length; i++) clusterPool[i].root.style.display = "none";
+
+      // Pass 3: style the pins still standing on their own.
+      const onScreen: { pin: VenuePin; pinEls: PinEls; screen: google.maps.Point; matches: boolean; level: ReturnType<typeof liveLevel> }[] = [];
+      for (const { pin, pinEls, pt, screen, matches, level, estimated } of items) {
+        if (clustered.has(pin.id)) {
           pinEls.root.style.display = "none";
           continue;
         }
         pinEls.root.style.display = "block";
         pinEls.root.style.left = `${pt.x}px`;
         pinEls.root.style.top = `${pt.y}px`;
-
-        const matches = pinMatchesFilter(pin, filter);
-        const level = liveLevel(pin);
-        const estimated = !level && !!estimatedLevel(pin);
         pinEls.root.style.opacity = matches ? (estimated ? "0.8" : "1") : "0.25";
         pinEls.root.style.zIndex = matches ? (level ? "2" : "1") : "0";
         pinEls.dot.style.width = `${size}px`;
@@ -301,7 +403,7 @@ function createPinLayer(g: typeof google, map: google.maps.Map, onClick: (pin: V
         }
       }
 
-      // Pass 2: labels in priority order — reported (freshest first), then
+      // Pass 4: labels in priority order — reported (freshest first), then
       // the spots nearest the middle of the map. Dimmed pins never get one.
       const rank = (p: (typeof onScreen)[number]) =>
         p.level ? (p.pin.minutesAgo ?? 0) : 1e5 + Math.hypot(p.screen.x - midX, p.screen.y - midY);
