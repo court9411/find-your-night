@@ -55,15 +55,35 @@ export default function FallbackImage({
 }: Props) {
   // Track the failed URL (not a boolean) so a new src gets a fresh try.
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  // Same idea for loading: a pulsing surface until *this* src has painted
+  // (venue photos now come through /api/place-photo, a server round trip).
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const usable = !!src && src.trim() !== "" && failedSrc !== src;
 
   if (usable) {
+    const pending = loadedSrc !== src;
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={src!} alt={alt} loading={loading} onError={() => {
+      <img
+        src={src!}
+        alt={alt}
+        loading={loading}
+        // An image that finished (or failed) before hydration never fires
+        // onLoad/onError — catch both here.
+        ref={(el) => {
+          if (!pending || !el?.complete) return;
+          if (el.naturalWidth > 0) {
+            setLoadedSrc(src!);
+          } else {
+            setFailedSrc(src!);
+            onLoadError?.();
+          }
+        }}
+        onLoad={() => setLoadedSrc(src!)}
+        onError={() => {
           setFailedSrc(src!);
           onLoadError?.();
-        }} className={className} {...imgProps} />
+        }} className={`${className}${pending ? " bg-surface animate-pulse" : ""}`} {...imgProps} />
     );
   }
 

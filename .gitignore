@@ -37,3 +37,6 @@ devserver.log
 next-env.d.ts
 
 .vercel
+
+# places backfill review output
+/scripts/output/
