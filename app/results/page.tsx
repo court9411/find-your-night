@@ -189,6 +189,17 @@ function TonightContent() {
   const [happeningRefresh, setHappeningRefresh] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
 
+  // Landing here right after account deletion: confirm it, then drop the
+  // flag from the URL so a refresh or share doesn't repeat the toast.
+  const justDeleted = params.get("deleted") === "1";
+  useEffect(() => {
+    if (!justDeleted) return;
+    setToast("Your account was deleted.");
+    const url = new URL(window.location.href);
+    url.searchParams.delete("deleted");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search);
+  }, [justDeleted]);
+
   function handleCheckinPosted(result: CheckinPosted) {
     setCheckinVenue(null);
     setPromptRefresh((n) => n + 1);

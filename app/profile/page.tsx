@@ -15,6 +15,7 @@ import LevelCard from "@/components/profile/LevelCard";
 import BadgeGrid from "@/components/profile/BadgeGrid";
 import HowWasItList from "@/components/profile/HowWasItList";
 import HostingCard from "@/components/profile/HostingCard";
+import DeleteAccountSheet from "@/components/profile/DeleteAccountSheet";
 import { GoingList, NightHistoryList, SavedSpotsList } from "@/components/profile/ProfileLists";
 
 export default function ProfilePage() {
@@ -245,6 +246,8 @@ export default function ProfilePage() {
       >
         Sign out
       </button>
+
+      <DeleteAccountSheet />
     </main>
   );
 }

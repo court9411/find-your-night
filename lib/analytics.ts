@@ -37,12 +37,23 @@ type EventName =
   | "venue_submitted"
   | "location_primer_shown"
   | "location_primer_accepted"
-  | "location_primer_declined";
+  | "location_primer_declined"
+  | "account_deleted";
 
 export function track(event: EventName, properties?: Record<string, unknown>) {
   if (typeof window === "undefined") return;
   try {
     posthog.capture(event, properties);
+  } catch {
+    // never break the app for analytics
+  }
+}
+
+/** Unlinks this device from the identified PostHog person (call after sign-out / deletion). */
+export function resetAnalytics() {
+  if (typeof window === "undefined") return;
+  try {
+    posthog.reset();
   } catch {
     // never break the app for analytics
   }
