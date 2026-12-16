@@ -26,7 +26,7 @@ import { PendingVisit } from "@/lib/visitSurvey";
 import NearbyCheckInCard from "@/components/checkin/NearbyCheckInCard";
 import CheckInSheet from "@/components/checkin/CheckInSheet";
 import Toast from "@/components/ui/Toast";
-import { CheckinPosted } from "@/lib/checkinPrompt";
+import { CheckinPosted, checkinPostedToast } from "@/lib/checkinPrompt";
 import { uniqueSoonestById } from "@/lib/feedDedupe";
 
 /** Each item once per rail — its soonest occurrence (see lib/feedDedupe). */
@@ -204,7 +204,7 @@ function TonightContent() {
     setCheckinVenue(null);
     setPromptRefresh((n) => n + 1);
     setHappeningRefresh((n) => n + 1);
-    setToast(result.pointsAwarded > 0 ? `Check-in posted · +${result.pointsAwarded} pts` : "Report updated");
+    setToast(checkinPostedToast(result));
   }
 
   const [userId, setUserId] = useState<string | null>(null);

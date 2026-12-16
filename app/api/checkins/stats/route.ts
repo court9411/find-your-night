@@ -31,7 +31,9 @@ export async function GET() {
     .from("venue_checkins")
     .select("venue_id, created_at")
     .eq("user_id", user.id)
-    .eq("checkin_type", "scout");
+    .eq("checkin_type", "scout")
+    // Admin seed/test check-ins never count toward points or tier.
+    .eq("is_seed", false);
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 

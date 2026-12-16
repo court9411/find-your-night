@@ -25,7 +25,7 @@ import MapVenueDetailSheet from "@/components/MapVenueDetailSheet";
 import CheckInSheet from "@/components/checkin/CheckInSheet";
 import NearbyCheckInCard from "@/components/checkin/NearbyCheckInCard";
 import Toast from "@/components/ui/Toast";
-import { CheckinPosted } from "@/lib/checkinPrompt";
+import { CheckinPosted, checkinPostedToast } from "@/lib/checkinPrompt";
 
 type Sheet =
   | { name: "closed" }
@@ -162,7 +162,7 @@ export default function MapExplorer() {
     );
     setSheet({ name: "closed" });
     setPromptRefresh((n) => n + 1);
-    setToast(result.pointsAwarded > 0 ? `Check-in posted · +${result.pointsAwarded} pts` : "Report updated");
+    setToast(checkinPostedToast(result));
     loadPins();
   }
 

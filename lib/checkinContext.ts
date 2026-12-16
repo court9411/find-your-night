@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { haversineMeters } from "@/lib/geo";
 import { CHECKINABLE_VENUE_CATEGORIES, CrowdLevel, NearbyVenue } from "@/lib/checkin";
 import { CHECKIN_UPDATE_COOLDOWN_MINUTES, tonightStartInstant } from "@/lib/checkinPoints";
+import { isAdminUser } from "@/lib/adminProfile";
 
 /**
  * Server-only helpers behind the check-in prompt and sheet. Read-only.
@@ -48,18 +49,22 @@ export interface CheckinContext {
   pointsAvailable: boolean;
   /** Latest report here tonight by anyone — prefills cover/line/music. */
   lastReport: { coverAmount: number | null; waitMinutes: number | null; musicTags: string[] } | null;
+  /** user_profiles.is_admin — shows the seed/test check-in toggle. Server-checked again on post. */
+  isAdmin: boolean;
 }
 
 export async function getCheckinContext(venueId: string, userId: string | null, now: Date = new Date()): Promise<CheckinContext> {
   const since = tonightStartInstant(now).toISOString();
 
-  const [mine, anyone] = await Promise.all([
+  const [mine, anyone, isAdmin] = await Promise.all([
     userId
       ? supabaseAdmin
           .from("venue_checkins")
           .select("crowd_level, created_at")
           .eq("user_id", userId)
           .eq("venue_id", venueId)
+          // Admin test check-ins don't count as "my report" or use up points.
+          .eq("is_seed", false)
           .gte("created_at", since)
           .order("created_at", { ascending: false })
           .limit(1)
@@ -69,10 +74,12 @@ export async function getCheckinContext(venueId: string, userId: string | null, 
       .from("venue_checkins")
       .select("cover_amount, wait_minutes, music_tags")
       .eq("venue_id", venueId)
+      .eq("hidden", false)
       .gte("created_at", since)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    isAdminUser(userId),
   ]);
 
   const my = mine.data as { crowd_level: CrowdLevel | null; created_at: string } | null;
@@ -95,5 +102,6 @@ export async function getCheckinContext(venueId: string, userId: string | null, 
           musicTags: last.music_tags ?? [],
         }
       : null,
+    isAdmin,
   };
 }

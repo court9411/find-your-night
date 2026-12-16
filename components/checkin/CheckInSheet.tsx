@@ -54,6 +54,9 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
   const [wait, setWait] = useState<number | null>(null);
   const [music, setMusic] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  // Admin-only: post a test check-in (is_seed) — no location check, no
+  // limits, no points, purgeable. The server re-verifies is_admin.
+  const [seedMode, setSeedMode] = useState(false);
   const [error, setError] = useState("");
   const [, setTick] = useState(0);
 
@@ -91,7 +94,8 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
     };
   }, [venue.id]);
 
-  const coolingMinutes = minutesUntil(context?.canUpdateAt);
+  const isAdmin = context?.isAdmin === true;
+  const coolingMinutes = seedMode ? 0 : minutesUntil(context?.canUpdateAt);
   const isUpdate = !!context?.myReport;
   const coverOptions = cover != null && !COVER_OPTIONS.includes(cover) ? [...COVER_OPTIONS, cover].sort((a, b) => a - b) : COVER_OPTIONS;
   const lineOptions =
@@ -104,7 +108,8 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
     setSubmitting(true);
     setError("");
     try {
-      const coords = await location.request();
+      // Test check-ins skip the location check entirely.
+      const coords = seedMode ? null : await location.request();
       let photoPayload: { base64: string; mimeType: string } | undefined;
       if (photo.file) photoPayload = await compressImage(photo.file);
 
@@ -117,9 +122,10 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
           waitMinutes: wait,
           coverAmount: cover,
           musicTags: music,
-          checkinLat: coords.lat,
-          checkinLng: coords.lng,
+          checkinLat: coords?.lat,
+          checkinLng: coords?.lng,
           photo: photoPayload,
+          seed: seedMode || undefined,
         }),
       });
       const data = await res.json();
@@ -131,6 +137,7 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
         points: typeof data.pointsAwarded === "number" ? data.pointsAwarded : 0,
         is_update: isUpdate,
         has_photo: !!photoPayload,
+        seed: seedMode,
       });
       onPosted({
         venueId: venue.id,
@@ -138,6 +145,7 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
         pointsAwarded: typeof data.pointsAwarded === "number" ? data.pointsAwarded : 0,
         coverAmount: cover,
         musicTags: music,
+        seed: seedMode,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
@@ -170,15 +178,36 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
           <div className="min-w-0">
             <h2 className="text-title leading-tight">How&apos;s {venue.name}?</h2>
             <p className="mt-1 text-meta text-muted">
-              {isUpdate
-                ? "Updating your report — points already earned here tonight."
-                : `+${CHECKIN_POINTS} pts for your first check-in here tonight.`}
+              {seedMode
+                ? "Test check-in — marked as seed, no points, no location check."
+                : isUpdate
+                  ? "Updating your report — points already earned here tonight."
+                  : `+${CHECKIN_POINTS} pts for your first check-in here tonight.`}
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 w-11 h-11 flex items-center justify-center text-muted shrink-0">
             <X size={20} aria-hidden />
           </button>
         </div>
+
+        {isAdmin && (
+          <label
+            className={`mt-3 flex min-h-[44px] items-center justify-between gap-3 rounded-card border border-dashed px-3 py-2 ${
+              seedMode ? "border-crowd-busy bg-crowd-busy/10" : "border-line"
+            }`}
+          >
+            <span className="min-w-0">
+              <span className="block text-[14px] font-bold">Admin: test check-in</span>
+              <span className="block text-meta text-muted">Saved as is_seed so you can purge it later. Admins only.</span>
+            </span>
+            <input
+              type="checkbox"
+              checked={seedMode}
+              onChange={(e) => setSeedMode(e.target.checked)}
+              className="h-5 w-5 shrink-0 accent-[#FF9F1C]"
+            />
+          </label>
+        )}
 
         {/* Crowd — the one required answer */}
         <div className="mt-4 grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Crowd">
@@ -277,7 +306,15 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
           disabled={submitting || !crowdLevel || coolingMinutes > 0}
           className="mt-4 w-full h-[52px] rounded-full bg-accent hover:bg-accent-hover text-black text-[17px] font-bold active:scale-[0.98] transition-transform disabled:opacity-40"
         >
-          {submitting ? "Posting…" : coolingMinutes > 0 ? `Update in ${coolingMinutes} min` : isUpdate ? "Update report" : "Post check-in"}
+          {submitting
+            ? "Posting…"
+            : seedMode
+              ? "Post test check-in"
+              : coolingMinutes > 0
+                ? `Update in ${coolingMinutes} min`
+                : isUpdate
+                  ? "Update report"
+                  : "Post check-in"}
         </button>
         <p className="mt-2 text-center text-meta text-muted">
           We check your location once to confirm you&apos;re here. It&apos;s never shown to anyone.

@@ -67,7 +67,8 @@ export async function GET() {
       .from("venue_checkins")
       .select("venue_id, created_at, venues ( neighborhood )")
       .eq("user_id", user.id)
-      .eq("checkin_type", "scout"),
+      .eq("checkin_type", "scout")
+      .eq("is_seed", false),
     supabaseAdmin.from("user_profiles").select("is_scout").eq("id", user.id).maybeSingle(),
   ]);
 

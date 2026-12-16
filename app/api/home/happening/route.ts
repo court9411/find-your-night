@@ -239,6 +239,8 @@ async function loadLive(now: Date): Promise<HappeningItem[]> {
     // Location-verified reports only — same set the map pins count
     // (venue_checkins_recent). RLS makes every app check-in 'scout' today.
     .eq("checkin_type", "scout")
+    // Reported-away (3+ reports) check-ins stop counting, same as the view.
+    .eq("hidden", false)
     .not("crowd_level", "is", null)
     .order("created_at", { ascending: false })
     .limit(500);

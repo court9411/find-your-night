@@ -9,6 +9,7 @@ import {
   initialsFromName,
 } from "@/lib/supabase/identity";
 import { crowdLevelLabel, CrowdLevel, LIVE_REPORT_MAX_MINUTES } from "@/lib/checkin";
+import { CHECKIN_REPORT_REASONS, CheckinReportReason } from "@/lib/checkinReports";
 
 interface Props {
   venueId: string | null | undefined;
@@ -29,6 +30,69 @@ function Avatar({ item, size }: { item: CheckedInTonightItem; size: number }) {
           {initialsFromName(item.display_name)}
         </span>
       )}
+    </div>
+  );
+}
+
+type ReportState = "picking" | "sending" | "done" | { error: string };
+
+/** "Report" under a check-in: pick a reason → checkin_reports. 3 reports hide it (DB trigger). */
+function ReportControl({ checkinId }: { checkinId: string }) {
+  const [state, setState] = useState<ReportState | null>(null);
+
+  async function send(reason: CheckinReportReason) {
+    setState("sending");
+    try {
+      const res = await fetch("/api/checkins/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ checkinId, reason }),
+      });
+      const data = await res.json().catch(() => ({}));
+      setState(res.ok ? "done" : { error: data.error || "Couldn't send the report. Try again." });
+    } catch {
+      setState({ error: "Couldn't send the report. Try again." });
+    }
+  }
+
+  if (state === "done") return <p className="mt-1 text-[11px] text-muted">Reported — thanks. We&apos;ll take a look.</p>;
+
+  if (state === null) {
+    return (
+      <button
+        type="button"
+        onClick={() => setState("picking")}
+        className="-ml-1 mt-0.5 min-h-[44px] px-1 text-[11px] font-semibold text-muted underline underline-offset-2 active:opacity-70"
+      >
+        Report
+      </button>
+    );
+  }
+
+  return (
+    <div className="mt-2 flex flex-col gap-1.5" role="group" aria-label="Why are you reporting this check-in?">
+      <p className="text-[11px] text-muted">What&apos;s wrong with this check-in?</p>
+      <div className="flex flex-wrap gap-1.5">
+        {CHECKIN_REPORT_REASONS.map((r) => (
+          <button
+            key={r.value}
+            type="button"
+            disabled={state === "sending"}
+            onClick={() => send(r.value)}
+            className="min-h-[44px] rounded-full border border-line px-3 text-[12px] font-semibold text-foreground disabled:opacity-50 active:scale-95 transition-transform"
+          >
+            {r.label}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => setState(null)}
+          className="min-h-[44px] px-2 text-[12px] font-semibold text-muted"
+        >
+          Cancel
+        </button>
+      </div>
+      {typeof state === "object" && <p className="text-[11px] text-crowd-packed">{state.error}</p>}
     </div>
   );
 }
@@ -112,11 +176,17 @@ export default function CheckedInTonight({ venueId, hoursBack = 2 }: Props) {
                         Scout
                       </span>
                     )}
+                    {c.is_seed && (
+                      <span className="shrink-0 rounded-full border border-dashed border-muted px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted">
+                        Test
+                      </span>
+                    )}
                   </div>
                   <p className="text-[11px] text-muted">
                     {crowd && `${crowd} · `}
                     {formatIdentityTimeLabel(new Date(c.created_at))}
                   </p>
+                  {!c.is_mine && <ReportControl checkinId={c.checkin_id} />}
                 </div>
               </div>
             );

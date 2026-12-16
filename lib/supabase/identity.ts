@@ -22,6 +22,10 @@ export interface CheckedInTonightItem {
   crowd_level: string | null;
   created_at: string;
   is_scout: boolean;
+  /** Added by /api/venues/checkins: the signed-in user's own check-in (can't report it). */
+  is_mine?: boolean;
+  /** Added by /api/venues/checkins: an admin seed/test check-in. */
+  is_seed?: boolean;
 }
 
 export async function uploadAvatar(userId: string, file: File): Promise<string | null> {

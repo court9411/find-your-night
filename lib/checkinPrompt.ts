@@ -43,4 +43,12 @@ export interface CheckinPosted {
   pointsAwarded: number;
   coverAmount: number | null;
   musicTags: string[];
+  /** Admin test check-in (is_seed). */
+  seed?: boolean;
+}
+
+/** Toast after a check-in posts — same wording on the map and Tonight. */
+export function checkinPostedToast(result: CheckinPosted): string {
+  if (result.seed) return "Test check-in posted";
+  return result.pointsAwarded > 0 ? `Check-in posted · +${result.pointsAwarded} pts` : "Report updated";
 }
