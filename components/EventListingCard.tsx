@@ -32,25 +32,28 @@ export default function EventListingCard({ event, index }: EventListingCardProps
         />
 
         <div className="px-5 pt-5 flex flex-col gap-3">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h3 className="font-display font-bold text-2xl tracking-wide leading-tight">{event.event_name}</h3>
-              <p className="text-sm text-muted">
-                {event.is_private_location
-                  ? `${event.venue_name}${event.city ? ` · ${event.city}` : ""}`
-                  : `${event.venue_name}${event.neighborhood ? ` · ${event.neighborhood}` : ""}`}
-              </p>
-            </div>
-            <div className="flex items-center gap-1 shrink-0">
-              {event.price && (
-                <span className="font-display text-lg tracking-wide text-accent">
-                  {event.price}
-                </span>
-              )}
-              {event.id && (
-                <SaveButton itemType="event" itemId={event.id} />
-              )}
-            </div>
+          {/* Title and venue get the full width; price + heart sit on their
+              own row so a long price ("$25 GA / $40 VIP / ...") wraps instead
+              of squeezing the title down to one word per line. */}
+          <div className="flex flex-col gap-1">
+            <h3 className="font-display font-bold text-2xl tracking-wide leading-tight break-words">{event.event_name}</h3>
+            <p className="text-sm text-muted break-words">
+              {event.is_private_location
+                ? `${event.venue_name}${event.city ? ` · ${event.city}` : ""}`
+                : `${event.venue_name}${event.neighborhood ? ` · ${event.neighborhood}` : ""}`}
+            </p>
+            {(event.price || event.id) && (
+              <div className="mt-1 flex items-center justify-between gap-3">
+                {event.price && (
+                  <span className="min-w-0 break-words font-display text-lg tracking-wide text-accent">{event.price}</span>
+                )}
+                {event.id && (
+                  <span className="ml-auto shrink-0">
+                    <SaveButton itemType="event" itemId={event.id} />
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="rounded-xl bg-accent/10 border border-accent/20 px-3 py-2 flex items-center justify-between gap-2">
