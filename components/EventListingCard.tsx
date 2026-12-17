@@ -17,6 +17,19 @@ export default function EventListingCard({ event, index }: EventListingCardProps
   const recurrenceBadge = formatRecurrenceBadge(event);
   const href = event.venue_id ? `/venue/${event.venue_id}?event=${event.id}` : `/event/${event.id}`;
 
+  const venueLine = (
+    <p className="min-w-0 text-sm text-muted break-words">
+      {event.is_private_location
+        ? `${event.venue_name}${event.city ? ` · ${event.city}` : ""}`
+        : `${event.venue_name}${event.neighborhood ? ` · ${event.neighborhood}` : ""}`}
+    </p>
+  );
+  const heart = event.id ? (
+    <span className="ml-auto shrink-0">
+      <SaveButton itemType="event" itemId={event.id} />
+    </span>
+  ) : null;
+
   return (
     <div
       className="glass-card overflow-hidden flex flex-col gap-3 animate-fadeUp opacity-0 border-accent/20"
@@ -37,21 +50,19 @@ export default function EventListingCard({ event, index }: EventListingCardProps
               of squeezing the title down to one word per line. */}
           <div className="flex flex-col gap-1">
             <h3 className="font-display font-bold text-2xl tracking-wide leading-tight break-words">{event.event_name}</h3>
-            <p className="text-sm text-muted break-words">
-              {event.is_private_location
-                ? `${event.venue_name}${event.city ? ` · ${event.city}` : ""}`
-                : `${event.venue_name}${event.neighborhood ? ` · ${event.neighborhood}` : ""}`}
-            </p>
-            {(event.price || event.id) && (
-              <div className="mt-1 flex items-center justify-between gap-3">
-                {event.price && (
+            {event.price ? (
+              <>
+                {venueLine}
+                <div className="mt-1 flex items-center justify-between gap-3">
                   <span className="min-w-0 break-words font-display text-lg tracking-wide text-accent">{event.price}</span>
-                )}
-                {event.id && (
-                  <span className="ml-auto shrink-0">
-                    <SaveButton itemType="event" itemId={event.id} />
-                  </span>
-                )}
+                  {heart}
+                </div>
+              </>
+            ) : (
+              // No price: the heart sits beside the venue line instead of on a row of its own.
+              <div className="flex items-center justify-between gap-3">
+                {venueLine}
+                {heart}
               </div>
             )}
           </div>
