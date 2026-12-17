@@ -205,6 +205,16 @@ export interface PlacesRefreshOptions {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Supabase errors are plain objects, not Error instances. */
+function errorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (err && typeof err === "object" && "message" in err) {
+    const e = err as { message?: string; code?: string; details?: string };
+    return [e.code, e.message, e.details].filter(Boolean).join(" — ");
+  }
+  return String(err);
+}
+
 async function saveDetails(supabase: SupabaseClient, venueId: string, d: PlaceDetails, nowIso: string) {
   const { error: venueError } = await supabase
     .from("venues")
@@ -310,7 +320,7 @@ export async function runPlacesRefresh(opts: PlacesRefreshOptions): Promise<Plac
       }
       onProgress?.(`[${processed}/${due.length}] ${venue.name}`);
     } catch (err) {
-      summary.failed.push({ name: venue.name, message: err instanceof Error ? err.message : String(err) });
+      summary.failed.push({ name: venue.name, message: errorMessage(err) });
       onProgress?.(`[${processed}/${due.length}] FAILED ${venue.name}`);
     }
     if (delayMs > 0) await sleep(delayMs);
