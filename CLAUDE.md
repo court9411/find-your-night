@@ -47,6 +47,7 @@ Active work: the redesign is merged into **`master`** (2026-12-19); new work goe
 ## Division of labor — read before touching data
 - **Claude Code (here)**: frontend — pages, components, styling, client logic, Next.js API route handlers.
 - **Database (schema, migrations, RPCs, RLS, ranking/scoring logic)**: handled in a separate Claude chat with direct Supabase access. Reading the schema or calling existing RPCs from here is fine. **Do not write migrations or rewrite RPCs from here.** If a task needs a new field, a changed RPC, or new DB-side logic, stop and write out exactly what's needed so Courtney can take it to the DB session.
+- **`pending_events` anon reads are column-level** (since 2026-12-19, to hide `submitter_email`). A **new column** on `pending_events` is NOT readable with the anon key until the DB session grants it: `grant select (new_col) on public.pending_events to anon;`. If an anon/browser read of a new column comes back empty or errors, that's why — ask for the grant, don't switch the read to the service role to work around it.
 
 ## App structure (redesign target)
 Bottom nav, 5 items. Existing routes stay; only the shell changes.
