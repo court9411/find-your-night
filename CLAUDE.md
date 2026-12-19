@@ -39,7 +39,7 @@ Layers 2+ don't work without real density from layer 1.
 ## Current focus (updated 2026-12-14)
 Project was paused Aug–Dec 2026; nothing shipped in that window. **App Store submission did not happen** and is deferred until the redesign reaches the "comfortable sharing" bar.
 
-Active work: **redesign on branch `redesign-v2`**, following [docs/redesign-task-plan.md](docs/redesign-task-plan.md).
+Active work: the redesign is merged into **`master`** (2026-12-19); new work goes on `master` unless told otherwise. Redesign plan: [docs/redesign-task-plan.md](docs/redesign-task-plan.md).
 - One task at a time, in order. One task = one commit.
 - Stay inside the task's scope. If you want to change something outside it, say so and stop — don't do it.
 - Don't upgrade major dependency versions (Next, React, Supabase client) as part of any task.

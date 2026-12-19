@@ -4,20 +4,24 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { EVENT_CATEGORIES } from "@/lib/vibeCategories";
 import ReportsPanel from "@/components/admin/ReportsPanel";
+import EventEditPanel, { AdminLinkedVenue, EventEditFields } from "@/components/admin/EventEditPanel";
 
 interface PendingEvent {
   id: string;
   event_name: string;
   date: string;
   start_time: string;
+  end_time: string | null;
   venue_name: string;
+  venue_id: string | null;
+  venue: AdminLinkedVenue | null;
   address: string;
   price: string | null;
   ticket_link: string | null;
   vibe_tags: string[];
   image_url: string | null;
   submitter_email: string;
-  status: "pending" | "approved" | "rejected";
+  status: "pending" | "approved" | "rejected" | "expired";
   display_order: number;
   featured: boolean;
   category: string | null;
@@ -53,6 +57,15 @@ interface PendingVenue {
 
 type TabType = "pending-events" | "submissions" | "pending-venues" | "reports";
 const STATUS_FILTERS = ["pending", "approved", "rejected", "all"] as const;
+// Events tab only: the DB's events_needing_venue queue.
+type EventFilter = (typeof STATUS_FILTERS)[number] | "needs-venue";
+
+const STATUS_BADGE: Record<PendingEvent["status"], string> = {
+  pending: "bg-yellow-500/15 text-yellow-300 border-yellow-500/40",
+  approved: "bg-green-500/15 text-green-300 border-green-500/40",
+  rejected: "bg-red-500/15 text-red-300 border-red-500/40",
+  expired: "bg-white/5 text-muted border-white/15",
+};
 
 export default function AdminDashboard() {
   const [tab, setTab] = useState<TabType>("pending-events");
@@ -60,7 +73,9 @@ export default function AdminDashboard() {
   const [submissions, setSubmissions] = useState<Submission[] | null>(null);
   const [pendingVenues, setPendingVenues] = useState<PendingVenue[] | null>(null);
   const [error, setError] = useState("");
-  const [filter, setFilter] = useState<(typeof STATUS_FILTERS)[number]>("pending");
+  const [filter, setFilter] = useState<EventFilter>("pending");
+  const [needsVenueIds, setNeedsVenueIds] = useState<Set<string>>(new Set());
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [tagInputs, setTagInputs] = useState<Record<string, string>>({});
   const [openedDateInputs, setOpenedDateInputs] = useState<Record<string, string>>({});
@@ -76,6 +91,7 @@ export default function AdminDashboard() {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error ?? "Failed to load");
       setPendingEvents(data.events);
+      setNeedsVenueIds(new Set(data.needsVenueIds ?? []));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load");
     }
@@ -164,6 +180,46 @@ export default function AdminDashboard() {
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update");
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
+  async function saveEventEdits(id: string, changes: Partial<EventEditFields>, venue: AdminLinkedVenue | null) {
+    if (Object.keys(changes).length === 0) {
+      setEditingId(null);
+      return;
+    }
+    setUpdatingId(id);
+    try {
+      const res = await fetch("/api/admin/pending-events", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, ...changes }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data?.error ?? "Failed to save");
+      }
+      setPendingEvents((prev) =>
+        prev
+          ? prev.map((e) =>
+              e.id === id ? { ...e, ...changes, ...("venue_id" in changes ? { venue } : {}) } : e
+            )
+          : prev
+      );
+      if ("venue_id" in changes) {
+        // Mirror events_needing_venue locally; the next load re-reads it.
+        setNeedsVenueIds((prev) => {
+          const next = new Set(prev);
+          if (changes.venue_id) next.delete(id);
+          else next.add(id);
+          return next;
+        });
+      }
+      setEditingId(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save");
     } finally {
       setUpdatingId(null);
     }
@@ -347,7 +403,9 @@ export default function AdminDashboard() {
   }
 
   const filteredEvents =
-    pendingEvents?.filter((e) => filter === "all" || e.status === filter) ?? [];
+    pendingEvents?.filter((e) =>
+      filter === "needs-venue" ? needsVenueIds.has(e.id) : filter === "all" || e.status === filter
+    ) ?? [];
 
   const filteredSubmissions =
     submissions?.filter((s) => filter === "all" || s.status === filter) ?? [];
@@ -447,6 +505,18 @@ export default function AdminDashboard() {
             {f.charAt(0).toUpperCase() + f.slice(1)}
           </button>
         ))}
+        {tab === "pending-events" && (
+          <button
+            onClick={() => setFilter("needs-venue")}
+            className={`px-3 py-1 rounded-full text-sm transition-all ${
+              filter === "needs-venue"
+                ? "bg-amber-400 text-black"
+                : "bg-amber-400/10 border border-amber-400/40 text-amber-300 hover:border-amber-400"
+            }`}
+          >
+            Needs venue{needsVenueIds.size > 0 ? ` (${needsVenueIds.size})` : ""}
+          </button>
+        )}
       </div>
 
       {/* PENDING EVENTS TAB */}
@@ -458,7 +528,11 @@ export default function AdminDashboard() {
             </div>
           ) : filteredEvents.length === 0 ? (
             <div className="text-center py-12">
-              <p className="text-muted">No {filter === "all" ? "pending" : filter} events.</p>
+              <p className="text-muted">
+                {filter === "needs-venue"
+                  ? "Every pending and approved event has a venue."
+                  : `No ${filter === "all" ? "pending" : filter} events.`}
+              </p>
             </div>
           ) : (
             filteredEvents.map((event, idx) => (
@@ -487,7 +561,7 @@ export default function AdminDashboard() {
                   </button>
                 </div>
 
-                <div className="flex-1 min-w-0">
+                <div className="flex-1 min-w-0 w-full md:w-auto">
                   <div className="flex flex-col md:flex-row md:items-center md:gap-4 gap-2">
                     {event.image_url && (
                       <img
@@ -497,12 +571,31 @@ export default function AdminDashboard() {
                       />
                     )}
                     <div className="flex-1 min-w-0">
-                      <h3 className="font-display text-lg tracking-wide truncate">
-                        {event.event_name}
-                      </h3>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <h3 className="min-w-0 font-display text-lg tracking-wide truncate">
+                          {event.event_name}
+                        </h3>
+                        <span className={`shrink-0 px-2 py-0.5 rounded-full border text-[11px] ${STATUS_BADGE[event.status] ?? STATUS_BADGE.expired}`}>
+                          {event.status}
+                        </span>
+                      </div>
                       <p className="text-sm text-muted">
-                        {event.venue_name} • {event.date} at {event.start_time}
+                        {event.venue_id && event.venue ? (
+                          <span className="text-white">{event.venue.name}</span>
+                        ) : (
+                          <>
+                            <span className="mr-1.5 px-1.5 py-0.5 rounded bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[11px]">
+                              No venue
+                            </span>
+                            {event.venue_name}
+                          </>
+                        )}{" "}
+                        • {event.date} at {event.start_time}
+                        {event.end_time ? `–${event.end_time}` : ""}
                       </p>
+                      {event.venue_id && event.venue && event.venue.name !== event.venue_name && (
+                        <p className="text-xs text-muted">Flyer said: {event.venue_name}</p>
+                      )}
                       <p className="text-xs text-muted mt-1">
                         {event.address}
                       </p>
@@ -582,6 +675,21 @@ export default function AdminDashboard() {
                       <p className="text-xs text-muted mt-2">
                         Submitted: {event.submitter_email}
                       </p>
+                      {editingId === event.id ? (
+                        <EventEditPanel
+                          event={event}
+                          saving={updatingId === event.id}
+                          onSave={(changes, venue) => saveEventEdits(event.id, changes, venue)}
+                          onCancel={() => setEditingId(null)}
+                        />
+                      ) : (
+                        <button
+                          onClick={() => setEditingId(event.id)}
+                          className="mt-2 min-h-11 px-3 rounded-lg bg-white/5 border border-white/10 text-xs text-white hover:border-white/30"
+                        >
+                          Edit details &amp; venue
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

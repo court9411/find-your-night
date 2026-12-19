@@ -8,6 +8,7 @@ import { getHoursStatus, isVenueOpenNow, RegularHours } from "@/lib/venueHours";
 import { mapPriceLevel, pickVenuePhoto, VenuePhotoRow } from "@/lib/venueMappers";
 import { HappeningItem, HappeningResponse, MIN_SECTION_ITEMS } from "@/lib/happening";
 import { shortCover, topTags, closesLabelFromStatus } from "@/lib/feedFormat";
+import { canonicalVenueRow, VENUE_EMBED } from "@/lib/canonicalVenue";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ const WEEKEND_LIMIT = 20;
 const VENUE_COLUMNS =
   "id, name, neighborhood, lat, lng, regular_hours, vibe_tags, price_level, venue_photos(photo_url, attribution_name, attribution_uri, photo_source)";
 const EVENT_COLUMNS =
-  "id, event_name, date, start_time, end_time, venue_name, venue_id, neighborhood, image_url, price, vibe_tags, lat, lng, is_recurring, recurrence_frequency, recurrence_days, recurrence_end_date";
+  "id, event_name, date, start_time, end_time, venue_name, venue_id, neighborhood, image_url, price, vibe_tags, lat, lng, is_recurring, recurrence_frequency, recurrence_days, recurrence_end_date, " + VENUE_EMBED;
 
 interface VenueRow {
   id: string;
@@ -148,7 +149,7 @@ async function loadTonight(body: RequestBody, now: Date): Promise<HappeningItem[
     ? await supabaseAdmin.from("pending_events").select(EVENT_COLUMNS).in("id", eventIds)
     : { data: [], error: null };
   if (eventError) console.error("happening: events fetch error:", eventError);
-  const events = new Map(((eventData ?? []) as EventRow[]).map((e) => [e.id, e]));
+  const events = new Map(((eventData ?? []) as unknown as EventRow[]).map(canonicalVenueRow).map((e) => [e.id, e]));
 
   const venues = await fetchVenues([
     ...rows.filter((r) => r.item_type === "venue").map((r) => r.id),
@@ -214,7 +215,8 @@ async function loadWeekend(now: Date): Promise<HappeningItem[]> {
     return [];
   }
 
-  const resolved = ((data ?? []) as EventRow[])
+  const resolved = ((data ?? []) as unknown as EventRow[])
+    .map(canonicalVenueRow)
     .map((e) => {
       const date = e.is_recurring ? getEffectiveDate(e, first) : e.date;
       return date && date >= first && date <= last ? { ...e, date } : null;

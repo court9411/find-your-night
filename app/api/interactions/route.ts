@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { canonicalVenueRow, VENUE_EMBED } from "@/lib/canonicalVenue";
 
 type ItemType = "event" | "venue";
 type InteractionType = "saved" | "not_interested";
@@ -101,8 +102,8 @@ export async function GET(request: Request) {
         created_at,
         event_id,
         pending_events (
-          id, event_name, date, start_time, venue_name, neighborhood,
-          image_url, vibe_tags, price, ticket_link, like_count
+          id, event_name, date, start_time, venue_name, venue_id, neighborhood,
+          image_url, vibe_tags, price, ticket_link, like_count, ${VENUE_EMBED}
         )
       `)
       .eq("user_id", user.id)
@@ -110,7 +111,10 @@ export async function GET(request: Request) {
       .order("created_at", { ascending: false });
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    return NextResponse.json({ items: data ?? [] });
+    const items = ((data ?? []) as unknown as { pending_events: Parameters<typeof canonicalVenueRow>[0] | null }[]).map(
+      (row) => ({ ...row, pending_events: row.pending_events ? canonicalVenueRow(row.pending_events) : null })
+    );
+    return NextResponse.json({ items });
   }
 
   // venue interactions — join manually since FK is on place_id (text)

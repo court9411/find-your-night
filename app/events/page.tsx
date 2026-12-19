@@ -5,6 +5,7 @@ import EventListingCard from "@/components/EventListingCard";
 import { getTonightDateString } from "@/lib/cincyDate";
 import { isEventOver } from "@/lib/eventTiming";
 import { getEffectiveDate } from "@/lib/recurrence";
+import { canonicalVenueRow, VENUE_EMBED } from "@/lib/canonicalVenue";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export default async function AllEventsPage() {
 
   const { data, error } = await supabaseAdmin
     .from("pending_events")
-    .select("*")
+    .select(`*, ${VENUE_EMBED}`)
     .eq("source", "promoter")
     .eq("status", "approved")
     .or(`date.gte.${today},is_recurring.eq.true`)
@@ -32,7 +33,8 @@ export default async function AllEventsPage() {
     console.error("All events fetch error:", error);
   }
 
-  const events = ((data ?? []) as PendingEvent[])
+  const events = ((data ?? []) as unknown as PendingEvent[])
+    .map(canonicalVenueRow)
     .map((e) => ({ event: e, effectiveDate: getEffectiveDate(e, today) }))
     .filter((row): row is { event: PendingEvent; effectiveDate: string } => row.effectiveDate !== null)
     .sort((a, b) => (a.effectiveDate < b.effectiveDate ? -1 : a.effectiveDate > b.effectiveDate ? 1 : 0))

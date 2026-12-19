@@ -10,6 +10,7 @@ import { WhatsHappeningSection } from "@/components/WhatsHappeningSection";
 import PicksLink from "@/components/PicksLink";
 import { isEventOver } from "@/lib/eventTiming";
 import { getEffectiveDate } from "@/lib/recurrence";
+import { canonicalVenueRow, VENUE_EMBED } from "@/lib/canonicalVenue";
 
 interface PageProps {
   params: { category: string };
@@ -50,7 +51,7 @@ export default async function CategoryEventsPage({ params, searchParams }: PageP
   // real next-occurrence date in JS.
   let query = supabaseAdmin
     .from("pending_events")
-    .select("*")
+    .select(`*, ${VENUE_EMBED}`)
     .eq("status", "approved")
     .or(`date.gte.${today},is_recurring.eq.true`)
     .order("featured", { ascending: false })
@@ -69,7 +70,8 @@ export default async function CategoryEventsPage({ params, searchParams }: PageP
     console.error("Category events fetch error:", error);
   }
 
-  const events = ((rawEvents ?? []) as PendingEvent[])
+  const events = ((rawEvents ?? []) as unknown as PendingEvent[])
+    .map(canonicalVenueRow)
     .map((e) => ({ event: e, effectiveDate: getEffectiveDate(e, today) }))
     .filter((row): row is { event: PendingEvent; effectiveDate: string } => row.effectiveDate !== null)
     .map((row) => ({ ...row.event, date: row.effectiveDate }))

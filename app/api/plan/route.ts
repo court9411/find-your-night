@@ -19,6 +19,7 @@ import {
   PlanMode,
   PlanVenueInput,
 } from "@/lib/planBuilder";
+import { canonicalVenueRow } from "@/lib/canonicalVenue";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +44,7 @@ const EVERGREEN_MIN_RATING = 4.5;
 const EVERGREEN_MIN_REVIEWS = 300;
 
 const EVENT_COLUMNS =
-  "id, event_name, date, start_time, end_time, venue_name, venue_id, neighborhood, image_url, vibe_tags, price, is_recurring, recurrence_frequency, recurrence_days, recurrence_end_date, lat, lng, venue:venues(lat, lng, neighborhood)";
+  "id, event_name, date, start_time, end_time, venue_name, venue_id, neighborhood, image_url, vibe_tags, price, is_recurring, recurrence_frequency, recurrence_days, recurrence_end_date, lat, lng, venue:venues(name, lat, lng, neighborhood)";
 
 interface VenueRow {
   id: string;
@@ -201,7 +202,7 @@ export async function POST(request: Request) {
   }));
 
   if (eventsRes.error) console.error("plan events fetch failed:", eventsRes.error.message);
-  const events: PlanEventInput[] = ((eventsRes.data ?? []) as unknown as PromoterEvent[]).flatMap((raw) => {
+  const events: PlanEventInput[] = ((eventsRes.data ?? []) as unknown as PromoterEvent[]).map(canonicalVenueRow).flatMap((raw) => {
     if (getEffectiveDate(raw, schedule.date) !== schedule.date) return [];
     const event = { ...raw, date: schedule.date };
     const { start, end } = getEventInstants(event);

@@ -9,6 +9,7 @@ import { pointsForCheckins } from "@/lib/checkinPoints";
 import { badgesFor } from "@/lib/scoutProgress";
 import type { GoingItem, NightHistoryItem, ProfileOverview, SavedSpot } from "@/lib/profileData";
 import type { PendingVisit, VisitRating } from "@/lib/visitSurvey";
+import { canonicalVenueRow, VENUE_EMBED } from "@/lib/canonicalVenue";
 
 const MAX_HOW_WAS_IT = 3;
 const MAX_HISTORY = 10;
@@ -48,7 +49,7 @@ export async function GET() {
     supabaseAdmin
       .from("user_event_interactions")
       .select(
-        "created_at, pending_events ( id, event_name, date, start_time, end_time, venue_name, venue_id, neighborhood, image_url, status, vibe_tags, is_recurring, recurrence_frequency, recurrence_days, recurrence_end_date )"
+        `created_at, pending_events ( id, event_name, date, start_time, end_time, venue_name, venue_id, neighborhood, image_url, status, vibe_tags, is_recurring, recurrence_frequency, recurrence_days, recurrence_end_date, ${VENUE_EMBED} )`
       )
       .eq("user_id", user.id)
       .eq("interaction_type", "saved"),
@@ -106,8 +107,9 @@ export async function GET() {
   const going: { item: GoingItem; sortKey: number }[] = [];
   const howWasIt: PendingVisit[] = [];
   for (const row of (eventsRes.data ?? []) as unknown as { pending_events: One<SavedEventRow> }[]) {
-    const ev = firstOf(row.pending_events);
-    if (!ev) continue;
+    const raw = firstOf(row.pending_events);
+    if (!raw) continue;
+    const ev = canonicalVenueRow(raw);
     const timing = (date: string) => ({ date, start_time: ev.start_time, end_time: ev.end_time });
 
     if (ev.is_recurring) {

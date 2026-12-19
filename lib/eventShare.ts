@@ -5,6 +5,7 @@ import { getEffectiveDate, formatRecurrenceBadge, RecurrenceFrequency } from "@/
 import { addDaysToDateString, getTonightDateString } from "@/lib/cincyDate";
 import { formatClock } from "@/lib/happening";
 import { shortCover } from "@/lib/feedFormat";
+import { EmbeddedVenue, VENUE_EMBED, withCanonicalVenue } from "@/lib/canonicalVenue";
 
 /**
  * The public event page (/event/[id]) and its link preview. Everything here
@@ -21,7 +22,7 @@ export const SITE_URL = (
 export const eventUrl = (id: string) => `${SITE_URL}/event/${id}`;
 
 const PUBLIC_COLUMNS =
-  "id, event_name, date, start_time, end_time, venue_name, venue_id, address, neighborhood, city, description, price, ticket_link, vibe_tags, image_url, status, lat, lng, is_private_location, private_location_note, is_recurring, recurrence_frequency, recurrence_days, recurrence_end_date";
+  "id, event_name, date, start_time, end_time, venue_name, venue_id, address, neighborhood, city, description, price, ticket_link, vibe_tags, image_url, status, lat, lng, is_private_location, private_location_note, is_recurring, recurrence_frequency, recurrence_days, recurrence_end_date, " + VENUE_EMBED;
 
 export interface PublicEventRow {
   id: string;
@@ -50,6 +51,9 @@ export interface PublicEventRow {
   recurrence_end_date: string | null;
 }
 
+export { cleanNeighborhood, withCanonicalVenue } from "@/lib/canonicalVenue";
+type LinkedVenue = EmbeddedVenue | null;
+
 export interface PublicEvent {
   event: PublicEventRow;
   /** Next real date (recurring templates carry a stale anchor date). */
@@ -74,7 +78,8 @@ export const loadPublicEvent = cache(async (id: string): Promise<PublicEvent | n
     .maybeSingle();
   if (error || !data) return null;
 
-  const event = data as unknown as PublicEventRow;
+  const { venue, ...row } = data as unknown as PublicEventRow & { venue: LinkedVenue };
+  const event = withCanonicalVenue(row, venue);
   const timing = (d: string) => ({ date: d, start_time: event.start_time ?? undefined, end_time: event.end_time ?? undefined });
   const today = getTonightDateString();
   let next = event.is_recurring ? getEffectiveDate(event, today) : event.date;

@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { PendingEvent } from "@/lib/types";
 import { getTonightDateString } from "@/lib/cincyDate";
 import { getEffectiveDate } from "@/lib/recurrence";
+import { canonicalVenueRow, VENUE_EMBED } from "@/lib/canonicalVenue";
 
 interface RankedEventRow {
   event_id: string;
@@ -15,7 +16,7 @@ interface RankedEventRow {
 }
 
 const EVENT_COLUMNS =
-  "id, event_name, date, start_time, end_time, venue_name, venue_id, neighborhood, image_url, vibe_tags, description, price, ticket_link, like_count, is_recurring, recurrence_frequency, recurrence_days, recurrence_end_date";
+  "id, event_name, date, start_time, end_time, venue_name, venue_id, neighborhood, image_url, vibe_tags, description, price, ticket_link, like_count, is_recurring, recurrence_frequency, recurrence_days, recurrence_end_date, " + VENUE_EMBED;
 
 type RankableEvent = Partial<PendingEvent> & { id: string };
 
@@ -49,7 +50,7 @@ async function fetchMissedRecurringEvents(
     return [];
   }
 
-  const candidates = ((data ?? []) as RankableEvent[]).filter((e) => !rankedIds.has(e.id));
+  const candidates = ((data ?? []) as unknown as RankableEvent[]).map(canonicalVenueRow).filter((e) => !rankedIds.has(e.id));
   if (candidates.length === 0) return [];
 
   // Mirror get_ranked_events' own exclusion rules (not_interested / hidden)
@@ -143,7 +144,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Couldn't load ranked events." }, { status: 500 });
     }
 
-    const byId = new Map((dbEvents ?? []).map((e) => [e.id, e as RankableEvent]));
+    const byId = new Map(((dbEvents ?? []) as unknown as RankableEvent[]).map((e) => [e.id, canonicalVenueRow(e)]));
     scoredEvents = rankedRows
       .map((row) => byId.get(row.event_id))
       .filter((e): e is RankableEvent => !!e);

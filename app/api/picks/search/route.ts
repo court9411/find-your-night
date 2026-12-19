@@ -8,6 +8,7 @@ import { getTonightDateString } from "@/lib/cincyDate";
 import { isEventOver } from "@/lib/eventTiming";
 import { getEffectiveDate } from "@/lib/recurrence";
 import { CHECKINABLE_VENUE_CATEGORIES } from "@/lib/checkin";
+import { canonicalVenueRow, VENUE_EMBED } from "@/lib/canonicalVenue";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ const VENUE_CARD_COLUMNS =
   "id, place_id, name, address, lat, lng, types, price_level, vibe_tags, black_owned, neighborhood, why_tonight, hours, happy_hour, regular_hours, venue_photos(photo_url, attribution_name, attribution_uri, photo_source)";
 
 const EVENT_COLUMNS =
-  "id, event_name, date, start_time, end_time, venue_name, venue_id, neighborhood, image_url, vibe_tags, description, price, ticket_link, like_count, is_recurring, recurrence_frequency, recurrence_days, recurrence_end_date";
+  "id, event_name, date, start_time, end_time, venue_name, venue_id, neighborhood, image_url, vibe_tags, description, price, ticket_link, like_count, is_recurring, recurrence_frequency, recurrence_days, recurrence_end_date, " + VENUE_EMBED;
 
 function extractNeighborhood(address: string | null): string {
   if (!address) return "Cincinnati";
@@ -110,7 +111,8 @@ export async function GET(request: Request) {
     .eq("status", "approved");
   if (eErr) return NextResponse.json({ error: eErr.message }, { status: 500 });
 
-  const events: PromoterEvent[] = ((ecand ?? []) as PromoterEvent[])
+  const events: PromoterEvent[] = ((ecand ?? []) as unknown as PromoterEvent[])
+    .map(canonicalVenueRow)
     .filter(
       (e) => hay(e.event_name).includes(ql) || hay(e.description).includes(ql) || tagsMatch(e.vibe_tags, ql)
     )

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { SavedNightItem } from "@/lib/profileData";
+import { canonicalVenueRow, VENUE_EMBED } from "@/lib/canonicalVenue";
 
 interface SavedEventJoinRow {
   id: string;
@@ -33,7 +34,7 @@ export async function GET() {
   const [eventsRes, venuesRes, visitsRes] = await Promise.all([
     supabaseAdmin
       .from("user_event_interactions")
-      .select("id, created_at, event_id, pending_events ( id, event_name, date, venue_name, neighborhood, image_url )")
+      .select(`id, created_at, event_id, pending_events ( id, event_name, date, venue_name, venue_id, neighborhood, image_url, ${VENUE_EMBED} )`)
       .eq("user_id", user.id)
       .eq("interaction_type", "saved"),
     supabaseAdmin
@@ -52,7 +53,10 @@ export async function GET() {
   const resolvedVenueIds = new Set((visitsRes.data ?? []).map((v) => v.venue_id).filter(Boolean) as string[]);
 
   const eventItems: SavedNightItem[] = ((eventsRes.data ?? []) as unknown as SavedEventJoinRow[])
-    .map((row) => ({ row, event: firstOf(row.pending_events) }))
+    .map((row) => {
+      const ev = firstOf(row.pending_events);
+      return { row, event: ev ? canonicalVenueRow(ev) : null };
+    })
     .filter(({ event }) => !!event && !resolvedEventIds.has(event.id))
     .map(({ row, event }) => ({
       id: row.id,

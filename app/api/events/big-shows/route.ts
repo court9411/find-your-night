@@ -4,9 +4,10 @@ import { PromoterEvent } from "@/lib/promoterEvent";
 import { getTonightDateString, addDaysToDateString } from "@/lib/cincyDate";
 import { isEventOver } from "@/lib/eventTiming";
 import { getEffectiveDate } from "@/lib/recurrence";
+import { canonicalVenueRow } from "@/lib/canonicalVenue";
 
 const EVENT_COLUMNS =
-  "id, event_name, date, start_time, end_time, venue_name, venue_id, neighborhood, image_url, vibe_tags, description, price, ticket_link, like_count, is_recurring, recurrence_frequency, recurrence_days, recurrence_end_date, lat, lng, venue:venues(lat, lng, neighborhood)";
+  "id, event_name, date, start_time, end_time, venue_name, venue_id, neighborhood, image_url, vibe_tags, description, price, ticket_link, like_count, is_recurring, recurrence_frequency, recurrence_days, recurrence_end_date, lat, lng, venue:venues(name, lat, lng, neighborhood)";
 
 const DEFAULT_LIMIT = 15;
 
@@ -67,6 +68,7 @@ export async function POST(request: Request) {
 
   const today = getTonightDateString(now);
   const events = ((data ?? []) as unknown as PromoterEvent[])
+    .map(canonicalVenueRow)
     .map((event) => {
       const effectiveDate = getEffectiveDate(event, today);
       return effectiveDate ? { ...event, date: effectiveDate } : null;

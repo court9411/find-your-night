@@ -4,7 +4,7 @@ vi.mock("@/lib/supabaseAdmin", () => ({ supabaseAdmin: {} }));
 // react's cache() only exists in the server build Next uses.
 vi.mock("react", async (importOriginal) => ({ ...(await importOriginal<typeof import("react")>()), cache: <T,>(fn: T) => fn }));
 
-import { absoluteWhen, eventPlaceLine, eventPreviewDescription, PublicEvent } from "@/lib/eventShare";
+import { absoluteWhen, cleanNeighborhood, eventPlaceLine, eventPreviewDescription, PublicEvent, withCanonicalVenue } from "@/lib/eventShare";
 import { isMissingTable, isReportReason, reportReasonLabel } from "@/lib/eventReports";
 
 describe("absoluteWhen", () => {
@@ -60,5 +60,30 @@ describe("event reports helpers", () => {
     expect(isReportReason("spam")).toBe(true);
     expect(isReportReason("nope")).toBe(false);
     expect(reportReasonLabel("not_happening")).toBe("Cancelled or not happening");
+  });
+});
+
+describe("withCanonicalVenue", () => {
+  const row = { venue_id: "v1", venue_name: "The District", neighborhood: "Northside" };
+
+  it("uses the linked venue's stored name and neighborhood", () => {
+    const out = withCanonicalVenue(row, { name: "The District Kitchen and Cocktails", neighborhood: "OTR" });
+    expect(out.venue_name).toBe("The District Kitchen and Cocktails");
+    expect(out.neighborhood).toBe("OTR");
+  });
+
+  it("keeps the flyer name for unlinked events", () => {
+    const out = withCanonicalVenue({ ...row, venue_id: null }, null);
+    expect(out.venue_name).toBe("The District");
+  });
+
+  it("falls back to the event's neighborhood when the venue has none", () => {
+    expect(withCanonicalVenue(row, { name: "ORO", neighborhood: null }).neighborhood).toBe("Northside");
+  });
+
+  it("never shows a ZIP code as the neighborhood", () => {
+    expect(withCanonicalVenue(row, { name: "ORO", neighborhood: "45202" }).neighborhood).toBe("Northside");
+    expect(withCanonicalVenue({ ...row, neighborhood: "45219" }, { name: "ORO", neighborhood: null }).neighborhood).toBeNull();
+    expect(cleanNeighborhood("  ")).toBeNull();
   });
 });

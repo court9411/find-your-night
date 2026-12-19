@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isWithinFollowUpWindow } from "@/lib/eventTiming";
 import { PendingVisit } from "@/lib/visitSurvey";
+import { canonicalVenueRow, VENUE_EMBED } from "@/lib/canonicalVenue";
 
 interface SavedEventJoinRow {
   event_id: string;
@@ -29,7 +30,7 @@ export async function GET() {
     .select(`
       event_id,
       pending_events (
-        id, event_name, date, start_time, end_time, venue_name, venue_id, neighborhood, image_url
+        id, event_name, date, start_time, end_time, venue_name, venue_id, neighborhood, image_url, ${VENUE_EMBED}
       )
     `)
     .eq("user_id", user.id)
@@ -41,7 +42,7 @@ export async function GET() {
   // real end_time when the promoter set one, otherwise the same 4am-rollover
   // heuristic used everywhere else, so this can't disagree with the feed.
   const passed = ((saved ?? []) as unknown as SavedEventJoinRow[])
-    .map((row) => row.pending_events)
+    .map((row) => (row.pending_events ? canonicalVenueRow(row.pending_events) : null))
     .filter((ev): ev is PendingVisit => !!ev && isWithinFollowUpWindow(ev, now))
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 
