@@ -15,6 +15,10 @@ export interface HappeningItem {
   venueName: string | null;
   neighborhood: string | null;
   imageUrl: string | null;
+  /** Events only — the night this performance is on (YYYY-MM-DD, a
+   *  recurring event's resolved date). With id, it's the occurrence key
+   *  rails dedupe on (lib/feedDedupe eventOccurrenceKey). */
+  date: string | null;
   /** ISO instants; null when unknown. */
   startAt: string | null;
   endAt: string | null;

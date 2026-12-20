@@ -10,7 +10,7 @@ import { eventToRow, eatDrinkVenueToRow, venueToRow } from "@/lib/feedRows";
 import { VENUE_DETAIL_BACK_KEY } from "@/lib/storageKeys";
 import { track } from "@/lib/analytics";
 import { getEventInstants } from "@/lib/eventTiming";
-import { claimAcrossSections, showRunKey, uniqueSoonestById } from "@/lib/feedDedupe";
+import { claimAcrossSections, eventOccurrenceKey, showRunKey, uniqueSoonestById } from "@/lib/feedDedupe";
 import { MIN_ROWS } from "@/components/feed/RowSection";
 import RowSection from "@/components/feed/RowSection";
 import { FeedRowData } from "@/components/feed/FeedRow";
@@ -19,6 +19,8 @@ import { FeedRowData } from "@/components/feed/FeedRow";
 const DAYTIME_CUTOFF_HOUR = 17;
 
 const LINEUP_ROWS = 6;
+/** Fetch well past what shows: tonight's events are claimed by the hero rail, so the Lineup backfills from later dates. */
+const LINEUP_FETCH = 40;
 const BIG_SHOWS_ROWS = 4;
 const EAT_DRINK_ROWS = 5;
 const GOOD_TIME_ROWS = 5;
@@ -33,6 +35,9 @@ interface Props {
   /** Hero time chip. On Weekend the right-now sections (Eat & drink — open
    *  now; Daytime Picks — today) hide: they'd read as weekend picks. */
   homeWindow?: HomeWindow;
+  /** Occurrence keys (eventOccurrenceKey) of events the top rail is showing
+   *  — The Lineup and Big Shows skip them. null while the top rail loads. */
+  heroEventKeys: string[] | null;
 }
 
 /** POST JSON, returning `pick(data)` or [] on any failure. null while loading. */
@@ -93,12 +98,12 @@ function rememberBackUrl() {
  * On the Weekend chip, the right-now sections (Eat & drink, Daytime Picks)
  * hide; Lineup and Big Shows stay — every row carries its own date.
  */
-export default function HomeFeedSections({ userId, coords, preciseCoords, homeWindow = "tonight" }: Props) {
+export default function HomeFeedSections({ userId, coords, preciseCoords, homeWindow = "tonight", heroEventKeys }: Props) {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [daytime] = useState(isDaytime);
   const rightNow = homeWindow !== "weekend";
 
-  const lineup = usePostList<PromoterEvent>("/api/events/lineup", { limit: 20 }, pickEvents);
+  const lineup = usePostList<PromoterEvent>("/api/events/lineup", { limit: LINEUP_FETCH }, pickEvents);
   const bigShows = usePostList<PromoterEvent>("/api/events/big-shows", { limit: 15 }, pickEvents);
   const eatDrink = usePostList<Venue>(
     "/api/home/eat-drink",
@@ -119,25 +124,31 @@ export default function HomeFeedSections({ userId, coords, preciseCoords, homeWi
   const visible = (rows: FeedRowData[]) => rows.filter((r) => !hidden.has(`${r.kind}-${r.id}`));
   const hide = (row: FeedRowData) => setHidden((prev) => new Set(prev).add(`${row.kind}-${row.id}`));
 
-  const lineupRows = useMemo(
-    () => (lineup ? visible(uniqueEvents(lineup).map((e) => eventToRow(e, preciseCoords))) : null),
+  const notHidden = (e: PromoterEvent) => !hidden.has(`event-${e.id}`);
+  const lineupEvents = useMemo(() => (lineup ? uniqueEvents(lineup).filter(notHidden) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [lineup, preciseCoords, hidden]
-  );
-  const bigShowRows = useMemo(
-    () => (bigShows ? visible(uniqueShowRuns(bigShows).map((e) => eventToRow(e, preciseCoords))) : null),
+    [lineup, hidden]);
+  const bigShowEvents = useMemo(() => (bigShows ? uniqueShowRuns(bigShows).filter(notHidden) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [bigShows, preciseCoords, hidden]
-  );
+    [bigShows, hidden]);
   const eatDrinkRows = useMemo(
     () => (eatDrink ? visible(eatDrink.map((v) => eatDrinkVenueToRow(v, preciseCoords)).filter(isRow)) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [eatDrink, preciseCoords, hidden]
   );
   const goodTimeRows = useMemo(
-    () => (goodTime ? visible(goodTime.map((v) => venueToRow(v, preciseCoords)).filter(isRow)) : null),
+    () =>
+      goodTime
+        ? visible(
+            goodTime
+              // Tonight/Now: leave out spots that close at or before 6 PM.
+              .filter((v) => !rightNow || v.openTonight !== false)
+              .map((v) => venueToRow(v, preciseCoords))
+              .filter(isRow)
+          )
+        : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [goodTime, preciseCoords, hidden]
+    [goodTime, preciseCoords, hidden, rightNow]
   );
   const daytimeRows = useMemo(
     () => (daytimePicks ? visible(daytimePicks.map((v) => venueToRow(v, preciseCoords)).filter(isRow)) : null),
@@ -157,8 +168,21 @@ export default function HomeFeedSections({ userId, coords, preciseCoords, homeWi
     };
   }
 
-  const lineupShown = lineupRows?.slice(0, LINEUP_ROWS) ?? null;
-  const bigShowsShown = bigShowRows?.slice(0, BIG_SHOWS_ROWS) ?? null;
+  // Each event occurrence once per screen: the top rail claims first, then
+  // The Lineup, then Big Shows; later rails backfill from their own lists.
+  // Keyed by id + night (never name/venue), so separate performances of a
+  // multi-date show stay separate.
+  const [lineupClaimed, bigShowsClaimed] = claimAcrossSections(
+    [
+      { rows: lineupEvents, show: LINEUP_ROWS },
+      { rows: bigShowEvents, show: BIG_SHOWS_ROWS },
+    ],
+    eventOccurrenceKey,
+    MIN_ROWS,
+    heroEventKeys
+  );
+  const lineupShown = lineupClaimed?.map((e) => eventToRow(e, preciseCoords)) ?? null;
+  const bigShowsShown = bigShowsClaimed?.map((e) => eventToRow(e, preciseCoords)) ?? null;
   // A venue shows in only one venue section — the first one rendered
   // (Eat & drink → Always a good time → Daytime Picks); later sections
   // backfill from their own lists.
@@ -178,7 +202,7 @@ export default function HomeFeedSections({ userId, coords, preciseCoords, homeWi
         title="The Lineup"
         rows={lineupShown}
         userId={userId}
-        seeMoreHref={lineupRows && lineupRows.length > LINEUP_ROWS ? "/events" : undefined}
+        seeMoreHref={lineupEvents && lineupEvents.length > LINEUP_ROWS ? "/events" : undefined}
         onRowClick={lineupShown ? eventClickHandler("lineup", "fyn_lineup_queue", lineupShown, lineup) : undefined}
         onRowHide={hide}
       />
@@ -216,7 +240,7 @@ export default function HomeFeedSections({ userId, coords, preciseCoords, homeWi
         title="Big Shows"
         rows={bigShowsShown}
         userId={userId}
-        seeMoreHref={bigShowRows && bigShowRows.length > BIG_SHOWS_ROWS ? "/events/big-shows" : undefined}
+        seeMoreHref={bigShowEvents && bigShowEvents.length > BIG_SHOWS_ROWS ? "/events/big-shows" : undefined}
         onRowClick={bigShowsShown ? eventClickHandler("big_shows", "fyn_big_shows_queue", bigShowsShown, bigShows) : undefined}
         onRowHide={hide}
       />

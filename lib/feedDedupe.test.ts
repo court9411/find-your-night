@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claimAcrossSections, showRunKey, uniqueSoonestById } from "./feedDedupe";
+import { claimAcrossSections, eventOccurrenceKey, showRunKey, uniqueSoonestById } from "./feedDedupe";
 
 type E = { id: string; name: string; start: number | null };
 const id = (e: E) => e.id;
@@ -92,5 +92,30 @@ describe("showRunKey", () => {
   it("falls back to the venue name when there is no venue id", () => {
     expect(showRunKey(ev("Comedy Night", null, "Go Bananas"))).toBe(showRunKey(ev("Comedy Night", null, "go bananas")));
     expect(showRunKey(ev("Comedy Night", null, "Go Bananas"))).not.toBe(showRunKey(ev("Comedy Night", null, "Liberty Funny Bone")));
+  });
+});
+
+describe("events once per screen (hero → Lineup → Big Shows)", () => {
+  type Ev = { id: string; date: string; name: string };
+  const ev = (id: string, date: string, name = id): Ev => ({ id, date, name });
+
+  it("later rails skip what the hero shows and backfill from their own list", () => {
+    const hero = [ev("brunch", "2026-12-20"), ev("watch", "2026-12-20")].map(eventOccurrenceKey);
+    const lineup = [ev("brunch", "2026-12-20"), ev("watch", "2026-12-20"), ev("a", "2026-12-21"), ev("b", "2026-12-22"), ev("c", "2026-12-23")];
+    const big = [ev("a", "2026-12-21"), ev("six", "2027-01-05"), ev("tell", "2027-01-29")];
+    const [l, b] = claimAcrossSections([{ rows: lineup, show: 2 }, { rows: big, show: 2 }], eventOccurrenceKey, 2, hero);
+    expect(l!.map((e) => e.id)).toEqual(["a", "b"]);
+    expect(b!.map((e) => e.id)).toEqual(["six", "tell"]);
+  });
+
+  it("never collapses separate performances: same id on another night, or same name with another id", () => {
+    const hero = [ev("karaoke", "2026-12-20", "Sunday Karaoke")].map(eventOccurrenceKey);
+    const lineup = [ev("karaoke", "2026-12-27", "Sunday Karaoke"), ev("six-1", "2027-01-05", "Six"), ev("six-2", "2027-01-06", "Six")];
+    const [l] = claimAcrossSections([{ rows: lineup, show: 3 }], eventOccurrenceKey, 2, hero);
+    expect(l!.map((e) => `${e.id}@${e.date}`)).toEqual(["karaoke@2026-12-27", "six-1@2027-01-05", "six-2@2027-01-06"]);
+  });
+
+  it("waits while the hero is still loading", () => {
+    expect(claimAcrossSections([{ rows: [ev("a", "2026-12-21")], show: 2 }], eventOccurrenceKey, 2, null)).toEqual([null]);
   });
 });

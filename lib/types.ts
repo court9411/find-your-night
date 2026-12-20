@@ -26,6 +26,8 @@ export interface Venue {
   happyHour?: string | null;
   isOpenNow?: boolean | null;
   hoursStatus?: { text: string; closingSoon: boolean } | null;
+  /** Open at any point from 6 PM tonight (lib/venueHours isOpenTonight); null = unknown hours. */
+  openTonight?: boolean | null;
   placeId?: string | null;
   liveTonight?: { id: string; eventName: string; startDt: string } | null;
   matchedTags?: string[] | null;

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { mapPriceLevel, deriveType, pickVenuePhoto, VenuePhotoRow } from "@/lib/venueMappers";
-import { isVenueOpenNow, getHoursStatus, RegularHours } from "@/lib/venueHours";
+import { isVenueOpenNow, isOpenTonight, getHoursStatus, RegularHours } from "@/lib/venueHours";
 import { Venue } from "@/lib/types";
 import { fetchVenueLiveEvents } from "@/lib/venueLiveEvents";
 import { getCincyDateString, getNightlifeContext, getTonightDateString } from "@/lib/cincyDate";
@@ -169,6 +169,7 @@ export async function POST(request: Request) {
       photoAttribution: photo ? { name: photo.attribution_name, uri: photo.attribution_uri } : null,
       isOpenNow: isVenueOpenNow(row.regular_hours),
       hoursStatus: getHoursStatus(row.regular_hours),
+      openTonight: isOpenTonight(row.regular_hours),
       // get_rail_venues doesn't return matched_tags/budget_match (that's
       // get_ranked_venues-only) — matchReason simply won't render for rail
       // cards until/unless the RPC adds those signals.

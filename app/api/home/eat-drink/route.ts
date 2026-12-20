@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { deriveType, mapPriceLevel, pickVenuePhoto, VenuePhotoRow } from "@/lib/venueMappers";
-import { getHoursStatus, isVenueOpenNow, RegularHours } from "@/lib/venueHours";
+import { getHoursStatus, isOpenTonight, isVenueOpenNow, RegularHours } from "@/lib/venueHours";
+import { capPerKey, cuisineKey } from "@/lib/cuisine";
 import { haversineMiles } from "@/lib/geo";
 import { Venue } from "@/lib/types";
 
@@ -22,6 +23,8 @@ const CINCINNATI_MARKET_ID = "25230814-dd6c-4694-b69f-feb41e118a3d";
 const DEFAULT_LIMIT = 8;
 const MAX_LIMIT = 30;
 const FETCH_CAP = 400;
+/** "Eat & drink" variety: never more than this many of one cuisine. */
+const MAX_PER_CUISINE = 2;
 
 const EAT_DRINK_TYPES = ["restaurant", "bar_and_grill", "wine_bar", "cocktail_bar", "brewery", "meal_takeaway", "cafe", "bakery"];
 // Google tags gas stations and grocery stores as "food" too; night clubs
@@ -74,9 +77,11 @@ export async function POST(request: Request) {
   const now = new Date();
   const here = lat != null && lng != null ? { lat, lng } : null;
 
-  const venues: Venue[] = ((data ?? []) as unknown as VenueRow[])
+  const candidates = ((data ?? []) as unknown as VenueRow[])
     .filter((v) => !(v.types ?? []).some((t) => EXCLUDED_TYPES.has(t)))
     .filter((v) => isVenueOpenNow(v.regular_hours, now) === true)
+    // A tonight rail: a café that closes at 5 PM isn't "eat & drink first".
+    .filter((v) => isOpenTonight(v.regular_hours, now) !== false)
     .map((v) => ({
       row: v,
       distanceMi: here && v.lat != null && v.lng != null ? haversineMiles(here, { lat: v.lat, lng: v.lng }) : null,
@@ -86,7 +91,10 @@ export async function POST(request: Request) {
     .sort((a, b) => {
       if (a.distanceMi != null && b.distanceMi != null) return a.distanceMi - b.distanceMi;
       return qualityScore(b.row) - qualityScore(a.row);
-    })
+    });
+
+  // Variety: at most 2 of one cuisine (see lib/cuisine), then the limit.
+  const venues: Venue[] = capPerKey(candidates, ({ row }) => cuisineKey(row.types), MAX_PER_CUISINE)
     .slice(0, limit)
     .map(({ row, distanceMi }) => {
       const photo = pickVenuePhoto(row.venue_photos);

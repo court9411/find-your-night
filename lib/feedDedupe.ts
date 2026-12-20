@@ -39,20 +39,35 @@ export function showRunKey(e: { event_name: string; venue_id: string | null; ven
 }
 
 /**
- * Venue sections in render order → each venue appears only in the first
- * section that shows it. Pass every section's full candidate list (not the
- * sliced one) plus how many rows it shows, so a later section can backfill
- * from its own list instead of going thin. null (still loading) passes
- * through, and a later section waits on an earlier one rather than
- * rendering a duplicate that would then vanish. A section left with fewer
- * than `minRows` hides itself, so it claims nothing.
+ * One performance of an event: its id plus the night it's on (the resolved
+ * `date` the feed APIs return — a recurring template's real next date).
+ * Cross-rail claiming uses this, never the name or venue, so two
+ * performances of a multi-date show are two different things on screen.
+ */
+export function eventOccurrenceKey(e: { id: string; date: string | null }): string {
+  return `${e.id}@${e.date ?? "?"}`;
+}
+
+/**
+ * Sections in render order → each item appears only in the first section
+ * that shows it. Used for venue sections (Eat & drink → Always a good time
+ * → Daytime Picks) and event rails (hero → The Lineup → Big Shows). Pass
+ * every section's full candidate list (not the sliced one) plus how many
+ * rows it shows, so a later section can backfill from its own list instead
+ * of going thin. null (still loading) passes through, and a later section
+ * waits on an earlier one rather than rendering a duplicate that would
+ * then vanish. A section left with fewer than `minRows` hides itself, so
+ * it claims nothing. `preclaimed` = keys an earlier rail outside this call
+ * already shows; null means that rail is still loading, so everything waits.
  */
 export function claimAcrossSections<T>(
   sections: { rows: T[] | null; show: number }[],
   id: (row: T) => string,
-  minRows: number
+  minRows: number,
+  preclaimed: Iterable<string> | null = []
 ): (T[] | null)[] {
-  const claimed = new Set<string>();
+  if (preclaimed === null) return sections.map(() => null);
+  const claimed = new Set<string>(preclaimed);
   let blocked = false;
   return sections.map(({ rows, show }) => {
     if (rows === null || blocked) {

@@ -129,3 +129,40 @@ export function getHoursStatus(
 
   return null;
 }
+
+/** Tonight starts at this hour (Cincinnati time) for "is it open tonight". */
+export const TONIGHT_START_HOUR = 18;
+/** ...and the night runs until this hour the next morning (matches getTonightDateString's 4 AM rollover). */
+const NIGHT_END_HOUR = 4;
+
+/**
+ * Is the venue open at any point tonight — from 6 PM until 4 AM? A spot
+ * that closes at or before 6 PM (a brunch café, a lunch-only chili parlor),
+ * or is closed all day, is not a tonight pick. Before 4 AM "tonight" still
+ * means the night that started yesterday evening. null when there are no
+ * usable hours, so callers keep the venue rather than guess.
+ */
+export function isOpenTonight(regularHours: RegularHours | null | undefined, now: Date = new Date()): boolean | null {
+  const periods = regularHours?.periods;
+  if (!periods || periods.length === 0) return null;
+  if (periods.length === 1 && !periods[0].close) return true;
+
+  // The night's weekday: shift back 4h so 1 AM Saturday still reads as Friday night.
+  const { day } = getCincyDayAndMinutes(new Date(now.getTime() - NIGHT_END_HOUR * 60 * 60 * 1000));
+  const nightStart = day * 24 * 60 + TONIGHT_START_HOUR * 60;
+  const nightEnd = day * 24 * 60 + (24 + NIGHT_END_HOUR) * 60;
+
+  let usable = false;
+  for (const period of periods) {
+    if (!period.close) continue;
+    usable = true;
+    const open = toWeekMinutes(period.open);
+    let close = toWeekMinutes(period.close);
+    if (close <= open) close += MINUTES_PER_WEEK;
+    // Compare against the period and its week-shifted aliases (Saturday night → Sunday).
+    for (const shift of [-MINUTES_PER_WEEK, 0, MINUTES_PER_WEEK]) {
+      if (open + shift < nightEnd && close + shift > nightStart) return true;
+    }
+  }
+  return usable ? false : null;
+}

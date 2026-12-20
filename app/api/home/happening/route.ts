@@ -4,7 +4,7 @@ import { CrowdLevel, LIVE_REPORT_MAX_MINUTES } from "@/lib/checkin";
 import { getTonightDateString, addDaysToDateString, getCincyDayAndMinutes } from "@/lib/cincyDate";
 import { getEffectiveDate, RecurrenceFrequency } from "@/lib/recurrence";
 import { getEventInstants, isEventOver } from "@/lib/eventTiming";
-import { getHoursStatus, isVenueOpenNow, RegularHours } from "@/lib/venueHours";
+import { getHoursStatus, isOpenTonight, isVenueOpenNow, RegularHours } from "@/lib/venueHours";
 import { mapPriceLevel, pickVenuePhoto, VenuePhotoRow } from "@/lib/venueMappers";
 import { HappeningItem, HappeningResponse, MIN_SECTION_ITEMS } from "@/lib/happening";
 import { shortCover, topTags, closesLabelFromStatus } from "@/lib/feedFormat";
@@ -96,6 +96,7 @@ function venueItem(v: VenueRow, now: Date, imageOverride?: string | null): Happe
     venueName: null,
     neighborhood: v.neighborhood,
     imageUrl: imageOverride ?? pickVenuePhoto(v.venue_photos)?.photo_url ?? null,
+    date: null,
     startAt: null,
     endAt: null,
     openNow: isVenueOpenNow(v.regular_hours, now),
@@ -117,6 +118,7 @@ function eventItem(e: EventRow, venue: VenueRow | undefined, imageOverride?: str
     venueName: e.venue_name ?? venue?.name ?? null,
     neighborhood: e.neighborhood ?? venue?.neighborhood ?? null,
     imageUrl: imageOverride ?? e.image_url ?? pickVenuePhoto(venue?.venue_photos ?? null)?.photo_url ?? null,
+    date: e.date,
     startAt: start?.toISOString() ?? null,
     endAt: end?.toISOString() ?? null,
     openNow: null,
@@ -161,7 +163,9 @@ async function loadTonight(body: RequestBody, now: Date): Promise<HappeningItem[
   for (const row of rows) {
     if (row.item_type === "venue") {
       const v = venues.get(row.id);
-      if (v) items.push(venueItem(v, now, row.image_url));
+      // A tonight rail: skip spots that close at or before 6 PM (or are
+      // closed today). Unknown hours stay — never hide on a guess.
+      if (v && isOpenTonight(v.regular_hours, now) !== false) items.push(venueItem(v, now, row.image_url));
       continue;
     }
     const e = events.get(row.id);

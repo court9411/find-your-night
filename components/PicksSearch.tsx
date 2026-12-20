@@ -27,6 +27,8 @@ interface Props {
 }
 
 interface Results {
+  /** The query these results answer — they only render for that query. */
+  q: string;
   venues: Venue[];
   events: PromoterEvent[];
 }
@@ -71,22 +73,24 @@ export default function PicksSearch({ userId, onActiveChange, autoFocus = false,
       setLoading(false);
       return;
     }
-    let cancelled = false;
+    // A new query cancels the previous request outright, so an older, slower
+    // response can never land after (and flash over) the newer one.
+    const controller = new AbortController();
+    const q = debounced;
     setLoading(true);
-    fetch(`/api/picks/search?q=${encodeURIComponent(debounced)}`)
+    fetch(`/api/picks/search?q=${encodeURIComponent(q)}`, { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : { venues: [], events: [] }))
       .then((data) => {
-        if (!cancelled) setResults({ venues: data.venues ?? [], events: data.events ?? [] });
+        if (!controller.signal.aborted) setResults({ q, venues: data.venues ?? [], events: data.events ?? [] });
       })
       .catch(() => {
-        if (!cancelled) setResults({ venues: [], events: [] });
+        // Aborted = superseded by a newer query; that one sets the results.
+        if (!controller.signal.aborted) setResults({ q, venues: [], events: [] });
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [debounced]);
 
   function clear() {
@@ -105,19 +109,26 @@ export default function PicksSearch({ userId, onActiveChange, autoFocus = false,
     );
   }
 
+  // Only results for the query on screen ever render; while a new query is
+  // still debouncing or loading, the skeleton shows instead of old rows.
+  const typed = query.trim();
+  const pending = typed !== debounced && typed.length >= MIN_QUERY;
+  const current = results && results.q === debounced && !pending ? results : null;
+  const showLoading = loading || pending;
+
   const venueRows = useMemo(
-    () => (results?.venues ?? []).map((v) => venueToRow(v, userCoords)).filter((r): r is FeedRowData => r !== null),
-    [results, userCoords]
+    () => (current?.venues ?? []).map((v) => venueToRow(v, userCoords)).filter((r): r is FeedRowData => r !== null),
+    [current, userCoords]
   );
   // Each event once — its soonest occurrence (see lib/feedDedupe).
   const events = useMemo(
     () =>
       uniqueSoonestById(
-        results?.events ?? [],
+        current?.events ?? [],
         (e) => e.id,
         (e) => getEventInstants(e).start?.getTime() ?? Date.parse(`${e.date}T12:00:00Z`)
       ),
-    [results]
+    [current]
   );
   const eventRows = useMemo(() => events.map((e) => eventToRow(e, userCoords)), [events, userCoords]);
 
@@ -129,9 +140,9 @@ export default function PicksSearch({ userId, onActiveChange, autoFocus = false,
     if (events[index]?.venue_id) rememberBackUrl();
   }
 
-  const hasResults = !!results && (results.venues.length > 0 || results.events.length > 0);
+  const hasResults = !!current && (current.venues.length > 0 || current.events.length > 0);
   const noResults =
-    active && !loading && debounced.length >= MIN_QUERY && !!results && !hasResults;
+    active && !showLoading && debounced.length >= MIN_QUERY && !!current && !hasResults;
 
   return (
     <div className="pb-3">
@@ -165,7 +176,7 @@ export default function PicksSearch({ userId, onActiveChange, autoFocus = false,
       {/* Results (only while searching) */}
       {active && (
         <div className="mt-4 flex flex-col gap-6">
-          {loading && (
+          {showLoading && (
             <div className="flex flex-col" aria-hidden>
               {[0, 1, 2].map((i) => (
                 <div key={i} className="flex items-center gap-3 px-gutter py-2">
@@ -179,7 +190,7 @@ export default function PicksSearch({ userId, onActiveChange, autoFocus = false,
             </div>
           )}
 
-          {!loading && debounced.length < MIN_QUERY && (
+          {!showLoading && debounced.length < MIN_QUERY && typed.length < MIN_QUERY && (
             <p className="text-meta text-muted px-gutter">Keep typing to search…</p>
           )}
 
@@ -190,7 +201,7 @@ export default function PicksSearch({ userId, onActiveChange, autoFocus = false,
             </div>
           )}
 
-          {!loading && venueRows.length > 0 && (
+          {!showLoading && venueRows.length > 0 && (
             <section className="flex flex-col gap-1">
               <SectionHeader title="Venues" className="mb-1" />
               <ul className="flex flex-col">
@@ -208,7 +219,7 @@ export default function PicksSearch({ userId, onActiveChange, autoFocus = false,
               </ul>
             </section>
           )}
-          {!loading && eventRows.length > 0 && (
+          {!showLoading && eventRows.length > 0 && (
             <section className="flex flex-col gap-1">
               <SectionHeader title="Events" className="mb-1" />
               <ul className="flex flex-col">

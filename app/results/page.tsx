@@ -27,7 +27,8 @@ import NearbyCheckInCard from "@/components/checkin/NearbyCheckInCard";
 import CheckInSheet from "@/components/checkin/CheckInSheet";
 import Toast from "@/components/ui/Toast";
 import { CheckinPosted, checkinPostedToast } from "@/lib/checkinPrompt";
-import { uniqueSoonestById } from "@/lib/feedDedupe";
+import { eventOccurrenceKey, uniqueSoonestById } from "@/lib/feedDedupe";
+import HappeningSkeleton from "@/components/home/HappeningSkeleton";
 import SaveProgressPrompt from "@/components/checkin/SaveProgressPrompt";
 
 /** Each item once per rail — its soonest occurrence (see lib/feedDedupe). */
@@ -307,6 +308,24 @@ function TonightContent() {
   const windowItems = useMemo(() => (rawWindowItems ? uniqueItems(rawWindowItems) : null), [rawWindowItems]);
   const liveItems = useMemo(() => (happening ? uniqueItems(happening.live) : []), [happening]);
 
+  // "Now" is empty but tonight isn't: show what starts later instead of a
+  // dead end. Tonight's items that aren't on yet, soonest first.
+  const laterTonight = useMemo(() => {
+    if (homeWindow !== "now" || !happening || !windowItems || windowItems.length >= MIN_SECTION_ITEMS) return null;
+    const later = uniqueItems(happening.items.filter((i) => !isHappeningNow(i)));
+    later.sort((a, b) => (a.startAt ?? "9999").localeCompare(b.startAt ?? "9999"));
+    return later.length >= MIN_SECTION_ITEMS ? later : null;
+  }, [homeWindow, happening, windowItems]);
+
+  // What the top rail actually shows — The Lineup and Big Shows skip these
+  // event occurrences (one per screen). null while it loads, so they wait
+  // instead of showing a duplicate that then vanishes.
+  const heroEventKeys = useMemo(() => {
+    if (windowItems === null) return null;
+    const shown = windowItems.length >= MIN_SECTION_ITEMS ? windowItems : (laterTonight ?? []);
+    return shown.filter((i) => i.kind === "event").map((i) => eventOccurrenceKey(i));
+  }, [windowItems, laterTonight]);
+
   // Distance only when the location is a real fix, never the fallback.
   const distanceCoords = useMemo(() => (isPrecise ? userCoords : null), [isPrecise, userCoords]);
 
@@ -401,11 +420,7 @@ function TonightContent() {
         )}
 
         {windowItems === null ? (
-          <div className="flex gap-3 overflow-hidden px-gutter" aria-hidden>
-            {[0, 1].map((i) => (
-              <div key={i} className="flex-none w-56 h-64 rounded-card bg-surface animate-pulse" />
-            ))}
-          </div>
+          <HappeningSkeleton />
         ) : windowItems.length >= MIN_SECTION_ITEMS ? (
           <HappeningSection
             title={WINDOW_TITLES[homeWindow]}
@@ -414,6 +429,11 @@ function TonightContent() {
             userCoords={distanceCoords}
             seeMoreHref={homeWindow === "tonight" ? "/rail/tonight" : undefined}
           />
+        ) : laterTonight ? (
+          <div className="flex flex-col gap-2">
+            <p className="px-gutter text-[15px] font-semibold text-foreground">Nothing live yet — here&apos;s what starts later.</p>
+            <HappeningSection title="Later tonight" items={laterTonight} userId={userId} userCoords={distanceCoords} seeMoreHref="/rail/tonight" />
+          </div>
         ) : (
           <div className="mx-gutter rounded-card border border-dashed border-line p-4">
             {happeningFailed && homeWindow !== "weekend" ? (
@@ -490,7 +510,13 @@ function TonightContent() {
           like everything else so nothing queries the fallback mid-resolve. */}
       <div className="pt-7">
         {locationReady && (
-          <HomeFeedSections userId={userId} coords={userCoords} preciseCoords={distanceCoords} homeWindow={homeWindow} />
+          <HomeFeedSections
+            userId={userId}
+            coords={userCoords}
+            preciseCoords={distanceCoords}
+            homeWindow={homeWindow}
+            heroEventKeys={heroEventKeys}
+          />
         )}
       </div>
 
@@ -542,13 +568,12 @@ export default function TonightPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex flex-col min-h-screen px-5 pt-12 gap-4">
-          <div className="glass-card h-52 animate-pulse rounded-2xl" />
-          <div className="flex gap-3">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="flex-none w-44 h-44 glass-card rounded-2xl animate-pulse" />
-            ))}
+        <div className="flex flex-col min-h-screen pt-24 gap-6">
+          <div className="px-gutter flex flex-col gap-2">
+            <div className="h-8 w-64 rounded-full bg-surface animate-pulse" />
+            <div className="h-4 w-32 rounded-full bg-surface animate-pulse" />
           </div>
+          <HappeningSkeleton />
         </div>
       }
     >
