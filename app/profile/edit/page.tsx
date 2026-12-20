@@ -7,6 +7,7 @@ import CityAutocompleteInput, { CitySelection } from "@/components/CityAutocompl
 import type { UserProfile } from "@/lib/userProfile";
 import ChipGroup from "@/components/ChipGroup";
 import { VIBE_OPTIONS, MUSIC_OPTIONS, ACTIVITY_OPTIONS, ACTIVITY_OPTION_LABELS, BUDGET_OPTIONS } from "@/lib/preferenceOptions";
+import { isAccountUser } from "@/lib/authUser";
 
 export default function ProfileEditPage() {
   const [authChecked, setAuthChecked] = useState(false);
@@ -31,7 +32,7 @@ export default function ProfileEditPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (cancelled) return;
       setAuthChecked(true);
-      if (!user) return;
+      if (!isAccountUser(user)) return;
       setUserId(user.id);
 
       const profileRes = await fetch("/api/profile");

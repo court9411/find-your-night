@@ -27,6 +27,7 @@ import NearbyCheckInCard from "@/components/checkin/NearbyCheckInCard";
 import Toast from "@/components/ui/Toast";
 import { CheckinPosted, checkinPostedToast } from "@/lib/checkinPrompt";
 import { preloadLiveMap, takePins } from "@/lib/mapPreload";
+import SaveProgressPrompt from "@/components/checkin/SaveProgressPrompt";
 
 // Kick off the Maps script and the pins request as soon as this module
 // loads — before React mounts — so tiles and venues load side by side.
@@ -69,6 +70,8 @@ export default function MapExplorer() {
   const [mapError, setMapError] = useState<string | null>(null);
   const [peekPx, setPeekPx] = useState(SHEET_PEEK_PX);
   const [toast, setToast] = useState<string | null>(null);
+  // Checked in without an account → offer to save the Scout progress.
+  const [saveProgressPoints, setSaveProgressPoints] = useState<number | null>(null);
   const [promptRefresh, setPromptRefresh] = useState(0);
   const [nearbyPromptShown, setNearbyPromptShown] = useState(false);
   const userMovedMap = useRef(false);
@@ -168,6 +171,7 @@ export default function MapExplorer() {
     setSheet({ name: "closed" });
     setPromptRefresh((n) => n + 1);
     setToast(checkinPostedToast(result));
+    if (result.anonymous && !result.seed) setSaveProgressPoints(result.pointsAwarded);
     loadPins();
   }
 
@@ -381,6 +385,9 @@ export default function MapExplorer() {
       )}
 
       <Toast message={toast} onDone={() => setToast(null)} />
+      {saveProgressPoints != null && !toast && (
+        <SaveProgressPrompt points={saveProgressPoints} onDone={() => setSaveProgressPoints(null)} />
+      )}
     </div>
   );
 }

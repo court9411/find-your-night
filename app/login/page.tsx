@@ -5,6 +5,8 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Suspense } from "react";
 import PicksLink from "@/components/PicksLink";
+import { EmailCodeMode, sendEmailCode, verifyEmailCode } from "@/lib/emailOtp";
+import LinkConfirmPanel from "@/components/auth/LinkConfirmPanel";
 
 const RESEND_COOLDOWN = 120; // seconds
 
@@ -18,6 +20,7 @@ function LoginForm() {
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [mode, setMode] = useState<EmailCodeMode>("signin");
 
   // Resend cooldown
   const [cooldown, setCooldown] = useState(0);
@@ -46,20 +49,18 @@ function LoginForm() {
     setLoading(true);
     setError("");
 
-    const supabase = createClient();
-    const { error: authError } = await supabase.auth.signInWithOtp({
-      email: trimmed,
-      options: { shouldCreateUser: true },
-      // No emailRedirectTo — OTP code flow, not magic link
-    });
+    // OTP code flow, not magic link. An anonymous user (checked in without an
+    // account) gets the email linked to the same user id — points carry over.
+    const sent = await sendEmailCode(createClient(), trimmed);
 
     setLoading(false);
 
-    if (authError) {
-      setError(authError.message);
+    if (sent.error) {
+      setError(sent.error);
       return;
     }
 
+    setMode(sent.mode);
     setStep("code");
     startCooldown();
   }
@@ -75,21 +76,16 @@ function LoginForm() {
     setLoading(true);
     setError("");
 
-    const supabase = createClient();
-    const { error: verifyError } = await supabase.auth.verifyOtp({
-      email: email.trim(),
-      token: trimmed,
-      type: "email",
-    });
+    const { error: verifyError } = await verifyEmailCode(createClient(), email.trim(), trimmed, mode);
 
     setLoading(false);
 
     if (verifyError) {
-      const msg = verifyError.message.toLowerCase();
+      const msg = verifyError.toLowerCase();
       if (msg.includes("expired") || msg.includes("invalid")) {
         setError("That code is wrong or has expired. Request a new one below.");
       } else {
-        setError(verifyError.message);
+        setError(verifyError);
       }
       return;
     }
@@ -102,17 +98,14 @@ function LoginForm() {
     setError("");
     setCode("");
 
-    const supabase = createClient();
-    const { error: authError } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
-      options: { shouldCreateUser: true },
-    });
+    const sent = await sendEmailCode(createClient(), email.trim());
 
-    if (authError) {
-      setError(authError.message);
+    if (sent.error) {
+      setError(sent.error);
       return;
     }
 
+    setMode(sent.mode);
     startCooldown();
   }
 
@@ -183,12 +176,19 @@ function LoginForm() {
         <h1 className="font-display font-extrabold text-4xl tracking-tight text-center">
           Check your email
         </h1>
-        <p className="text-muted text-sm text-center">
-          Enter the 6-digit code we sent to{" "}
-          <span className="text-white font-semibold">{email}</span>
-        </p>
+        {mode !== "link" && (
+          <p className="text-muted text-sm text-center">
+            Enter the 6-digit code we sent to{" "}
+            <span className="text-white font-semibold">{email}</span>
+          </p>
+        )}
       </div>
 
+      {mode === "link" && (
+        <div className="w-full max-w-sm">
+          <LinkConfirmPanel email={email.trim()} onLinked={() => router.push("/profile")} onLater={() => router.push("/map")} />
+        </div>
+      )}
       <form onSubmit={handleVerify} className="flex flex-col gap-3 w-full max-w-sm">
         <input
           type="text"

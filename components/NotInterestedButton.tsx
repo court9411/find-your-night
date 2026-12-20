@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { isAccountUser } from "@/lib/authUser";
 
 interface NotInterestedButtonProps {
   itemType: "event" | "venue";
@@ -36,7 +37,7 @@ export default function NotInterestedButton({
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
-    if (!user) {
+    if (!isAccountUser(user)) {
       setShowOverlay(false);
       router.push("/login");
       return;

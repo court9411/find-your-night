@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
+import { EmailCodeMode, sendEmailCode, verifyEmailCode } from "@/lib/emailOtp";
+import LinkConfirmPanel from "@/components/auth/LinkConfirmPanel";
 
 interface SaveAuthModalProps {
   onClose: () => void;
@@ -22,6 +24,7 @@ export default function SaveAuthModal({
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [mode, setMode] = useState<EmailCodeMode>("signin");
 
   async function handleSendCode(e: React.FormEvent) {
     e.preventDefault();
@@ -31,19 +34,18 @@ export default function SaveAuthModal({
     setLoading(true);
     setError("");
 
-    const supabase = createClient();
-    const { error: authError } = await supabase.auth.signInWithOtp({
-      email: trimmed,
-      options: { shouldCreateUser: true },
-    });
+    // Anonymous (checked in without an account) → links this email to the
+    // same user id, so check-ins and points carry over.
+    const sent = await sendEmailCode(createClient(), trimmed);
 
     setLoading(false);
 
-    if (authError) {
-      setError(authError.message);
+    if (sent.error) {
+      setError(sent.error);
       return;
     }
 
+    setMode(sent.mode);
     setStep("code");
   }
 
@@ -58,21 +60,16 @@ export default function SaveAuthModal({
     setLoading(true);
     setError("");
 
-    const supabase = createClient();
-    const { data, error: verifyError } = await supabase.auth.verifyOtp({
-      email: email.trim(),
-      token: trimmed,
-      type: "email",
-    });
+    const verified = await verifyEmailCode(createClient(), email.trim(), trimmed, mode);
 
     setLoading(false);
 
-    if (verifyError || !data.user) {
+    if (verified.error || !verified.user) {
       setError("That code is wrong or has expired. Request a new one below.");
       return;
     }
 
-    onAuthed(data.user);
+    onAuthed(verified.user);
   }
 
   return (
@@ -132,11 +129,14 @@ export default function SaveAuthModal({
           <>
             <div className="flex flex-col gap-1">
               <h2 className="font-display font-bold text-xl tracking-tight">Check your email</h2>
-              <p className="text-muted text-sm">
-                Enter the 6-digit code we sent to{" "}
-                <span className="text-white font-semibold">{email}</span>
-              </p>
+              {mode !== "link" && (
+                <p className="text-muted text-sm">
+                  Enter the 6-digit code we sent to{" "}
+                  <span className="text-white font-semibold">{email}</span>
+                </p>
+              )}
             </div>
+            {mode === "link" && <LinkConfirmPanel email={email.trim()} onLinked={onAuthed} onLater={onClose} />}
             <form onSubmit={handleVerify} className="flex flex-col gap-3">
               <input
                 type="text"

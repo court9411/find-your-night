@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isCheckinReportReason } from "@/lib/checkinReports";
+import { isAccountUser } from "@/lib/authUser";
 
 /**
  * POST { checkinId, reason } — report someone's check-in for moderation.
@@ -11,7 +12,8 @@ import { isCheckinReportReason } from "@/lib/checkinReports";
 export async function POST(request: Request) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Sign in to report a check-in." }, { status: 401 });
+  // Anonymous check-in users can't report (RLS blocks them too).
+  if (!isAccountUser(user)) return NextResponse.json({ error: "Sign in to report a check-in." }, { status: 401 });
 
   let body: { checkinId?: unknown; reason?: unknown };
   try {

@@ -13,6 +13,7 @@ import { track } from "@/lib/analytics";
 import { createClient } from "@/lib/supabase/client";
 import { getCincyDateString } from "@/lib/cincyDate";
 import PicksLink from "@/components/PicksLink";
+import { isAccountUser } from "@/lib/authUser";
 
 const SECRET_LOCATION_NAME = "Secret Location";
 
@@ -61,7 +62,7 @@ export default function SubmitPage() {
     const supabase = createClient();
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (cancelled) return;
-      setIsAuthed(!!user);
+      setIsAuthed(isAccountUser(user)); // anonymous check-in users must sign in to submit
       setAuthChecked(true);
     });
     return () => {

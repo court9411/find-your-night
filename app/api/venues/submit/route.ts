@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { storeVenueSubmissionPhoto } from "@/lib/venuePhotoStorage";
 import { VENUE_CATEGORY_OPTIONS } from "@/lib/venueSubmission";
+import { isAccountUser } from "@/lib/authUser";
 
 interface VenueSubmitBody {
   name?: string;
@@ -21,7 +22,8 @@ interface VenueSubmitBody {
 export async function POST(request: Request) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // Anonymous check-in users can't submit venues (RLS blocks them too).
+  if (!isAccountUser(user)) return NextResponse.json({ error: "Sign in to add a venue." }, { status: 401 });
 
   let body: VenueSubmitBody;
   try {

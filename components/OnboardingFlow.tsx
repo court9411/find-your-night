@@ -19,6 +19,8 @@ import { getAnonId } from "@/lib/anon";
 import { pickTopVenues } from "@/lib/personalize";
 import { RESULTS_KEY, RESULT_BACK_KEY } from "@/lib/storageKeys";
 import ProfileIdentityForm from "@/components/profile/ProfileIdentityForm";
+import { EmailCodeMode, sendEmailCode, verifyEmailCode } from "@/lib/emailOtp";
+import LinkConfirmPanel from "@/components/auth/LinkConfirmPanel";
 
 export const ONBOARDED_KEY = "fyn:onboarded";
 export const ONBOARD_PREFS_KEY = "fyn:onboardPrefs";
@@ -135,6 +137,7 @@ export default function OnboardingFlow() {
   const [code, setCode] = useState("");
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [emailStep, setEmailStep] = useState<"email" | "code">("email");
+  const [emailCodeMode, setEmailCodeMode] = useState<EmailCodeMode>("signin");
   const [emailLoading, setEmailLoading] = useState(false);
   const [emailError, setEmailError] = useState("");
 
@@ -217,19 +220,17 @@ export default function OnboardingFlow() {
     setEmailLoading(true);
     setEmailError("");
 
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithOtp({
-      email: trimmed,
-      options: { shouldCreateUser: true },
-    });
+    // Anonymous (checked in without an account) → links the email to the same user.
+    const sent = await sendEmailCode(createClient(), trimmed);
 
     setEmailLoading(false);
 
-    if (error) {
-      setEmailError(error.message);
+    if (sent.error) {
+      setEmailError(sent.error);
       return;
     }
 
+    setEmailCodeMode(sent.mode);
     setEmailStep("code");
   }
 
@@ -245,11 +246,7 @@ export default function OnboardingFlow() {
     setEmailError("");
 
     const supabase = createClient();
-    const { error } = await supabase.auth.verifyOtp({
-      email: email.trim(),
-      token: trimmed,
-      type: "email",
-    });
+    const { error } = await verifyEmailCode(supabase, email.trim(), trimmed, emailCodeMode);
 
     setEmailLoading(false);
 
@@ -473,10 +470,23 @@ export default function OnboardingFlow() {
           ) : (
             <>
               <h2 className="font-display font-bold text-white text-[28px]">Check your email.</h2>
-              <p className="mt-3 text-[15px] text-muted">
-                Enter the 6-digit code we sent to <span className="text-white font-semibold">{email}</span>
-              </p>
+              {emailCodeMode !== "link" && (
+                <p className="mt-3 text-[15px] text-muted">
+                  Enter the 6-digit code we sent to <span className="text-white font-semibold">{email}</span>
+                </p>
+              )}
 
+              {emailCodeMode === "link" && (
+                <div className="mt-4">
+                  <LinkConfirmPanel
+                    email={email.trim()}
+                    onLinked={(user) => {
+                      setCurrentUserId(user.id);
+                      setStep("identity");
+                    }}
+                  />
+                </div>
+              )}
               <form onSubmit={handleVerifyCode} className="mt-6 flex flex-col gap-3">
                 <input
                   type="text"

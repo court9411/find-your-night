@@ -28,6 +28,7 @@ import CheckInSheet from "@/components/checkin/CheckInSheet";
 import Toast from "@/components/ui/Toast";
 import { CheckinPosted, checkinPostedToast } from "@/lib/checkinPrompt";
 import { uniqueSoonestById } from "@/lib/feedDedupe";
+import SaveProgressPrompt from "@/components/checkin/SaveProgressPrompt";
 
 /** Each item once per rail — its soonest occurrence (see lib/feedDedupe). */
 function uniqueItems(items: HappeningItem[]): HappeningItem[] {
@@ -188,6 +189,8 @@ function TonightContent() {
   const [promptRefresh, setPromptRefresh] = useState(0);
   const [happeningRefresh, setHappeningRefresh] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
+  // Checked in without an account → offer to save the Scout progress.
+  const [saveProgressPoints, setSaveProgressPoints] = useState<number | null>(null);
 
   // Landing here right after account deletion: confirm it, then drop the
   // flag from the URL so a refresh or share doesn't repeat the toast.
@@ -205,6 +208,7 @@ function TonightContent() {
     setPromptRefresh((n) => n + 1);
     setHappeningRefresh((n) => n + 1);
     setToast(checkinPostedToast(result));
+    if (result.anonymous && !result.seed) setSaveProgressPoints(result.pointsAwarded);
   }
 
   const [userId, setUserId] = useState<string | null>(null);
@@ -504,6 +508,9 @@ function TonightContent() {
         />
       )}
       <Toast message={toast} onDone={() => setToast(null)} />
+      {saveProgressPoints != null && !toast && (
+        <SaveProgressPrompt points={saveProgressPoints} onDone={() => setSaveProgressPoints(null)} />
+      )}
 
       {showPrimer && (
         <LocationPrimer

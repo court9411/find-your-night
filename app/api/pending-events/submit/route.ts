@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { createClient } from "@/lib/supabase/server";
 import { ExtractedEventData } from "@/lib/types";
 import { getCincyDateString } from "@/lib/cincyDate";
+import { isAccountUser } from "@/lib/authUser";
 
 const resend = new Resend(process.env.RESEND_API_KEY || "placeholder-resend-key");
 
@@ -14,7 +15,7 @@ export async function POST(request: Request) {
       data: { user },
     } = await supabase.auth.getUser();
 
-    if (!user || !user.email) {
+    if (!isAccountUser(user) || !user.email) {
       return NextResponse.json({ error: "Sign in to submit an event" }, { status: 401 });
     }
 

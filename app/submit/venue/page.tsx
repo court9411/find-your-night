@@ -10,6 +10,7 @@ import { VALID_VIBE_TAGS } from "@/components/EventReviewForm";
 import PlaceAutocompleteInput, { PlaceDetails } from "@/components/PlaceAutocompleteInput";
 import PicksLink from "@/components/PicksLink";
 import { track } from "@/lib/analytics";
+import { isAccountUser } from "@/lib/authUser";
 
 interface FormState {
   name: string;
@@ -53,7 +54,7 @@ export default function SubmitVenuePage() {
     const supabase = createClient();
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (cancelled) return;
-      setIsAuthed(!!user);
+      setIsAuthed(isAccountUser(user)); // anonymous check-in users must sign in to submit
       setAuthChecked(true);
     });
     return () => {

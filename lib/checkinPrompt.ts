@@ -45,6 +45,8 @@ export interface CheckinPosted {
   musicTags: string[];
   /** Admin test check-in (is_seed). */
   seed?: boolean;
+  /** Posted without an account (anonymous sign-in) — offer "Save your Scout progress". */
+  anonymous?: boolean;
 }
 
 /** Toast after a check-in posts — same wording on the map and Tonight. */

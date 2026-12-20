@@ -14,6 +14,7 @@ import { CheckinPosted } from "@/lib/checkinPrompt";
 import type { CheckinContext } from "@/lib/checkinContext";
 import Chip from "@/components/ui/Chip";
 import SaveAuthModal from "@/components/SaveAuthModal";
+import { isAnonymousUser } from "@/lib/authUser";
 
 interface Props {
   venue: { id: string; name: string };
@@ -45,6 +46,7 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
   const photo = usePhotoCapture();
 
   const [userId, setUserId] = useState<string | null | undefined>(undefined);
+  const [isAnonymous, setIsAnonymous] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [context, setContext] = useState<CheckinContext | null>(null);
   const [prefilled, setPrefilled] = useState(false);
@@ -69,7 +71,9 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
     createClient()
       .auth.getUser()
       .then(({ data: { user } }) => {
-        if (!cancelled) setUserId(user?.id ?? null);
+        if (cancelled) return;
+        setUserId(user?.id ?? null);
+        setIsAnonymous(isAnonymousUser(user));
       });
     fetch(`/api/checkins/context?venueId=${venue.id}`)
       .then((res) => (res.ok ? res.json() : null))
@@ -103,7 +107,7 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
       ? [...LINE_OPTIONS, { value: wait, label: `~${wait} min` }].sort((a, b) => a.value - b.value)
       : LINE_OPTIONS;
 
-  async function doSubmit() {
+  async function doSubmit(anonymous = isAnonymous) {
     if (!crowdLevel) return;
     setSubmitting(true);
     setError("");
@@ -146,6 +150,7 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
         coverAmount: cover,
         musicTags: music,
         seed: seedMode,
+        anonymous,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
@@ -154,10 +159,24 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
     }
   }
 
-  function handleSubmit() {
+  async function handleSubmit() {
     if (submitting || !crowdLevel || coolingMinutes > 0) return;
     if (!userId) {
-      setShowAuthModal(true);
+      // No account needed to check in ("10 seconds, no signup"): sign in
+      // anonymously only now, on the tap — never on page load — so casual
+      // visitors don't each mint an account. The email prompt is only the
+      // fallback if anonymous sign-in fails (e.g. rate-limited).
+      setSubmitting(true);
+      const { data, error: anonError } = await createClient().auth.signInAnonymously();
+      if (anonError || !data.user) {
+        setSubmitting(false);
+        track("checkin_anon_signin_failed", { venue_id: venue.id, error: anonError?.message ?? "no user" });
+        setShowAuthModal(true);
+        return;
+      }
+      setUserId(data.user.id);
+      setIsAnonymous(true);
+      doSubmit(true);
       return;
     }
     doSubmit();
@@ -165,8 +184,9 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
 
   function handleAuthed(user: User) {
     setUserId(user.id);
+    setIsAnonymous(false);
     setShowAuthModal(false);
-    doSubmit();
+    doSubmit(false);
   }
 
   return (

@@ -10,6 +10,8 @@ import {
 } from "@/lib/supabase/identity";
 import { crowdLevelLabel, CrowdLevel, LIVE_REPORT_MAX_MINUTES } from "@/lib/checkin";
 import { CHECKIN_REPORT_REASONS, CheckinReportReason } from "@/lib/checkinReports";
+import { createClient } from "@/lib/supabase/client";
+import { getAccountUser } from "@/lib/authUser";
 
 interface Props {
   venueId: string | null | undefined;
@@ -100,6 +102,19 @@ function ReportControl({ checkinId }: { checkinId: string }) {
 export default function CheckedInTonight({ venueId, hoursBack = 2 }: Props) {
   const [checkins, setCheckins] = useState<CheckedInTonightItem[]>([]);
   const [expanded, setExpanded] = useState(false);
+  // Reporting needs a real account (RLS blocks anonymous check-in users and
+  // the logged-out get a 401), so the Report control is hidden for them.
+  const [canReport, setCanReport] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    getAccountUser(createClient()).then((user) => {
+      if (!cancelled) setCanReport(!!user);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!venueId) {
@@ -186,7 +201,7 @@ export default function CheckedInTonight({ venueId, hoursBack = 2 }: Props) {
                     {crowd && `${crowd} · `}
                     {formatIdentityTimeLabel(new Date(c.created_at))}
                   </p>
-                  {!c.is_mine && <ReportControl checkinId={c.checkin_id} />}
+                  {canReport && !c.is_mine && <ReportControl checkinId={c.checkin_id} />}
                 </div>
               </div>
             );

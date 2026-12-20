@@ -11,13 +11,26 @@ import { CHECKIN_POINTS } from "@/lib/checkinPoints";
  * Auth today is email one-time code only (Apple/Google need Supabase
  * provider setup first — flagged).
  */
-export default function SignedOutProfile() {
+export default function SignedOutProfile({ guestScout = false }: { guestScout?: boolean }) {
   return (
     <main className="min-h-screen max-w-md mx-auto px-gutter pt-[calc(env(safe-area-inset-top)+20px)] pb-8">
-      <h1 className="text-title text-foreground">Make it yours</h1>
-      <p className="mt-1 text-[15px] text-muted">
-        Save spots, earn points for telling the city what it&apos;s like out there, and get picks that fit your taste.
-      </p>
+      {guestScout ? (
+        <>
+          {/* Checked in without an account (anonymous sign-in). */}
+          <h1 className="text-title text-foreground">Save your progress</h1>
+          <p className="mt-1 text-[15px] text-muted">
+            You&apos;ve checked in as a guest. Add your email to keep your points and Scout tier, save spots, and use
+            them on any phone.
+          </p>
+        </>
+      ) : (
+        <>
+          <h1 className="text-title text-foreground">Make it yours</h1>
+          <p className="mt-1 text-[15px] text-muted">
+            Save spots, earn points for telling the city what it&apos;s like out there, and get picks that fit your taste.
+          </p>
+        </>
+      )}
 
       <div className="mt-5 flex flex-col gap-3">
         <PreviewCard icon={<Heart size={18} aria-hidden="true" />} title="Saved spots" body="A shortlist for tonight and the weekend, on every device.">
@@ -56,7 +69,7 @@ export default function SignedOutProfile() {
           className="flex h-12 items-center justify-center gap-2 rounded-full bg-accent text-black text-[15px] font-bold active:scale-[0.98] transition-transform"
         >
           <Mail size={18} aria-hidden="true" />
-          Sign in with email
+          {guestScout ? "Save with email" : "Sign in with email"}
         </Link>
         <p className="text-center text-meta text-muted">We&apos;ll email you a 6-digit code. No password.</p>
         <Link

@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { logAction } from "@/lib/track-action";
 import { getAnonId } from "@/lib/anon";
 import { track } from "@/lib/analytics";
+import { isAccountUser } from "@/lib/authUser";
 
 interface UseSaveToggleParams {
   /** The id this specific save/unsave targets — event id or venue place_id. */
@@ -39,7 +40,9 @@ export function useSaveToggle({ itemId, isSaved, save, unsave, scoringTargetType
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
       if (cancelled) return;
-      if (!user) {
+      // Anonymous check-in users count as logged out: saving prompts for an
+      // email, which links to the same user (lib/emailOtp).
+      if (!isAccountUser(user)) {
         setUserId(null);
         return;
       }

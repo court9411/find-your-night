@@ -6,6 +6,18 @@ import { Suspense, useEffect } from "react";
 import PostHogPageView from "./PostHogPageView";
 import { getAnonId } from "@/lib/anon";
 import { createClient } from "@/lib/supabase/client";
+import type { User } from "@supabase/supabase-js";
+
+/**
+ * Person properties for identify(). Anonymous check-in users (no account,
+ * no email) are identified by their user id with is_anonymous: true and no
+ * email key at all; linking an email later fires USER_UPDATED and fills it in.
+ */
+function personProps(user: User): Record<string, unknown> {
+  const props: Record<string, unknown> = { is_anonymous: user.is_anonymous === true };
+  if (user.email) props.email = user.email;
+  return props;
+}
 
 export default function PostHogProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
@@ -34,15 +46,15 @@ export default function PostHogProvider({ children }: { children: React.ReactNod
     // activity into the real user, so pre-auth events stay attributed.
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (user) {
-        posthog.identify(user.id, { email: user.email });
+        posthog.identify(user.id, personProps(user));
       } else {
         posthog.identify(getAnonId());
       }
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" && session?.user) {
-        posthog.identify(session.user.id, { email: session.user.email });
+      if ((event === "SIGNED_IN" || event === "USER_UPDATED") && session?.user) {
+        posthog.identify(session.user.id, personProps(session.user));
       } else if (event === "SIGNED_OUT") {
         // Reset so a shared/public device doesn't keep attributing the next
         // person's activity to whoever was just signed in.

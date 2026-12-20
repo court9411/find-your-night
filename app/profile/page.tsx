@@ -17,12 +17,14 @@ import HowWasItList from "@/components/profile/HowWasItList";
 import HostingCard from "@/components/profile/HostingCard";
 import DeleteAccountSheet from "@/components/profile/DeleteAccountSheet";
 import { GoingList, NightHistoryList, SavedSpotsList } from "@/components/profile/ProfileLists";
+import { isAccountUser, isAnonymousUser } from "@/lib/authUser";
 
 export default function ProfilePage() {
   const router = useRouter();
   const [userId, setUserId] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
+  const [isGuestScout, setIsGuestScout] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [overview, setOverview] = useState<ProfileOverview | null>(null);
   const [overviewFailed, setOverviewFailed] = useState(false);
@@ -47,9 +49,12 @@ export default function ProfilePage() {
       const { data: { user } } = await supabase.auth.getUser();
 
       if (cancelled) return;
+      setIsGuestScout(isAnonymousUser(user));
       setAuthChecked(true);
 
-      if (!user) return;
+      // Anonymous (checked in without an account) = logged out here, with a
+      // "Save your progress" prompt instead of an empty profile.
+      if (!isAccountUser(user)) return;
       setUserId(user.id);
       setEmail(user.email ?? null);
       loadOverview();
@@ -132,7 +137,7 @@ export default function ProfilePage() {
     );
   }
 
-  if (!userId) return <SignedOutProfile />;
+  if (!userId) return <SignedOutProfile guestScout={isGuestScout} />;
 
   const name = formatIdentityName(profile?.display_name, "");
   const earnedBadges = overview?.badges.filter((b) => b.earned).length ?? 0;
