@@ -117,8 +117,14 @@ function TonightContent() {
   // explain why first (LocationPrimer), then trigger the system prompt.
   const [showPrimer, setShowPrimer] = useState(false);
   const mounted = useRef(true);
-  useEffect(() => () => {
-    mounted.current = false;
+  useEffect(() => {
+    // Set on every mount, not only at init: React dev mode (StrictMode)
+    // mounts, unmounts and remounts, which left this false for good and
+    // stopped the location step, so the feed never loaded under next dev.
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
   }, []);
 
   function markDenied() {
