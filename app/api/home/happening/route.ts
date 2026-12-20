@@ -243,6 +243,9 @@ async function loadLive(now: Date): Promise<HappeningItem[]> {
     .eq("checkin_type", "scout")
     // Reported-away (3+ reports) check-ins stop counting, same as the view.
     .eq("hidden", false)
+    // Admin test check-ins never show to the public — the DB already skips
+    // them in get_venue_live_density and venue_checkins_recent.
+    .eq("is_seed", false)
     .not("crowd_level", "is", null)
     .order("created_at", { ascending: false })
     .limit(500);
