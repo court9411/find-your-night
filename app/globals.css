@@ -23,6 +23,11 @@
   --crowd-filling: 46 230 107; /* #2EE66B */
   --crowd-empty: 138 138 154; /* #8A8A9A */
 
+  /* Live Map "people are here" glow. Deliberately NOT a crowd color: the
+     pin's dot carries the crowd level; the glow only says how many people
+     reported recently. */
+  --glow: 255 233 199; /* #FFE9C7 warm white */
+
   /* Radius scale */
   --radius-sm: 8px; /* tags */
   --radius-md: 12px; /* thumbnails, inputs */

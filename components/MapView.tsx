@@ -6,7 +6,8 @@ import { DARK_MAP_STYLE, MAP_BACKGROUND } from "@/lib/mapStyle";
 import { shortName } from "@/lib/shortName";
 import { VenuePin, crowdLevelPinColor, crowdLevelLabel, NO_DATA_PIN_COLOR } from "@/lib/checkin";
 import { Coords } from "@/lib/geo";
-import { MapFilter, estimateText, estimatedLevel, liveLevel, pinLabelDetail, pinMatchesFilter } from "@/lib/mapPins";
+import { MapFilter, estimateText, estimatedLevel, glowPoints, liveLevel, pinLabelDetail, pinMatchesFilter } from "@/lib/mapPins";
+import { createLiveDensityOverlay, LiveDensityOverlayHandle } from "@/lib/liveDensityOverlay";
 import { clusterBubbleSize, clusterPoints, clusterRadius, crowdHeat, levelForHeat } from "@/lib/mapClusters";
 
 interface Props {
@@ -60,6 +61,7 @@ export default function MapView({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const layerRef = useRef<PinLayerApi | null>(null);
+  const glowRef = useRef<LiveDensityOverlayHandle | null>(null);
   const callbacks = useRef({ onPinClick, onIdle, onUserMove });
   callbacks.current = { onPinClick, onIdle, onUserMove };
   const [mapReady, setMapReady] = useState(false);
@@ -89,6 +91,8 @@ export default function MapView({
           gestureHandling: "greedy",
         });
         mapRef.current = map;
+        // Glow first: it paints in overlayLayer, under the pin layer.
+        glowRef.current = createLiveDensityOverlay(map);
         layerRef.current = createPinLayer(g, map, (pin) => callbacks.current.onPinClick(pin));
         map.addListener("idle", () => {
           const c = map.getCenter();
@@ -106,6 +110,8 @@ export default function MapView({
       cancelled = true;
       w.gm_authFailure = undefined;
       layerRef.current?.destroy();
+      glowRef.current?.remove();
+      glowRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -113,6 +119,11 @@ export default function MapView({
   useEffect(() => {
     if (mapReady) layerRef.current?.update(venues, filter, userLocation);
   }, [mapReady, venues, filter, userLocation]);
+
+  // "People are here" glow — only behind pins the current filter shows.
+  useEffect(() => {
+    if (mapReady) glowRef.current?.setPoints(glowPoints(venues.filter((v) => pinMatchesFilter(v, filter))));
+  }, [mapReady, venues, filter]);
 
   useEffect(() => {
     if (mapReady) layerRef.current?.setTopInset(labelTopInset);

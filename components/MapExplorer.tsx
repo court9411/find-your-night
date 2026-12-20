@@ -164,7 +164,17 @@ export default function MapExplorer() {
     setVenues((prev) =>
       prev.map((v) =>
         v.id === result.venueId
-          ? { ...v, crowdLevel: result.crowdLevel, minutesAgo: 0, coverAmount: result.coverAmount, musicTags: result.musicTags, estimate: null }
+          ? {
+              ...v,
+              crowdLevel: result.crowdLevel,
+              minutesAgo: 0,
+              coverAmount: result.coverAmount,
+              musicTags: result.musicTags,
+              estimate: null,
+              // A fresh check-in counts 1 toward the glow; admin tests (seed)
+              // never count, same as get_venue_live_density.
+              liveScore: result.seed ? v.liveScore : v.liveScore + 1,
+            }
           : v
       )
     );

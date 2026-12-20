@@ -19,6 +19,8 @@ interface RecentRow {
 interface DensityRow {
   venue_id: string;
   last_checkin_at: string | null;
+  // numeric — may arrive as a string from PostgREST
+  live_score: number | string | null;
 }
 
 export async function GET() {
@@ -32,9 +34,10 @@ export async function GET() {
       .not("lng", "is", null),
     // Latest report per venue in the last 90 min, hidden reports skipped.
     supabaseAdmin.from("venue_checkins_recent").select("venue_id, crowd_level, cover_amount, music_tags"),
-    // Freshness for "Updated X min ago". Default window is 90 min and it
-    // skips hidden check-ins — no window passed, so the DB stays the one
-    // source of truth for what "live" means.
+    // Freshness for "Updated X min ago" and live_score for the map glow.
+    // Default window is 90 min and it skips hidden and admin-test (is_seed)
+    // check-ins — no window passed, so the DB stays the one source of truth
+    // for what "live" means.
     supabaseAdmin.rpc("get_venue_live_density", { p_market_id: CINCINNATI_MARKET_ID }),
   ]);
 
@@ -45,6 +48,10 @@ export async function GET() {
   const recentByVenue = new Map(((recentRes.data ?? []) as RecentRow[]).map((r) => [r.venue_id, r]));
   const lastCheckinByVenue = new Map(
     ((densityRes.data ?? []) as DensityRow[]).filter((d) => d.last_checkin_at).map((d) => [d.venue_id, d.last_checkin_at as string])
+  );
+
+  const liveScoreByVenue = new Map(
+    ((densityRes.data ?? []) as DensityRow[]).map((d) => [d.venue_id, Number(d.live_score) || 0])
   );
 
   const minutesSince = (iso: string) => Math.max(0, Math.round((now.getTime() - new Date(iso).getTime()) / 60000));
@@ -89,6 +96,7 @@ export async function GET() {
       crowdLevel: r?.crowd_level ?? null,
       regularHours: (v.regular_hours as RegularHours | null) ?? null,
       minutesAgo: lastAt ? minutesSince(lastAt) : null,
+      liveScore: live ? liveScoreByVenue.get(id) ?? 0 : 0,
       // numeric columns can arrive as strings from PostgREST
       coverAmount: r?.cover_amount != null ? Number(r.cover_amount) : null,
       musicTags: r?.music_tags ?? [],

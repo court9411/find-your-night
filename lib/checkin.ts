@@ -106,6 +106,10 @@ export interface VenuePin {
   /** Minutes since the latest check-in (get_venue_live_density.last_checkin_at,
    *  ≤90 min, hidden reports skipped); null = no live report. */
   minutesAgo: number | null;
+  /** get_venue_live_density.live_score for a live venue: each check-in counts
+   *  1 when fresh and halves every 45 min (≈ people here lately). 0 = no
+   *  live report. Drives the Live Map glow, never the crowd level. */
+  liveScore: number;
   /** Reported cover in dollars (0 = no cover); null = not reported. */
   coverAmount: number | null;
   musicTags: string[];
@@ -127,9 +131,9 @@ export function crowdLevelLabel(level: CrowdLevel | null | undefined): string {
 export const CHECKIN_COUNTDOWN_MINUTES = 90;
 
 // One row per venue in the market from get_venue_live_density(). Most rows
-// are confidence_tier "none" (no recent check-in signal) — only "live" rows
-// carry a meaningful live_score, so consumers should filter to "live" before
-// feeding this into anything weighted (e.g. the heatmap layer).
+// are confidence_tier "none"; confidence_tier "live" means live_score ≥ 3.
+// Only the (currently unused) /api/venues/live-density route uses this shape;
+// the Live Map glow reads VenuePin.liveScore from /api/venues/pins instead.
 export interface LiveDensityVenue {
   venue_id: string;
   name: string;

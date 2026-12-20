@@ -3,6 +3,7 @@ import { VenuePin } from "./checkin";
 import {
   pinMatchesFilter,
   pinMetaLine,
+  glowPoints,
   nearbyPins,
   liveLevel,
   estimatedLevel,
@@ -11,6 +12,7 @@ import {
   FIRST_REPORT_TEXT,
   NIGHTLIFE_CENTER,
 } from "./mapPins";
+import { glowStyle, LIVE_SCORE_SATURATION } from "./liveDensityOverlay";
 
 function pin(over: Partial<VenuePin>): VenuePin {
   return {
@@ -22,6 +24,7 @@ function pin(over: Partial<VenuePin>): VenuePin {
     crowdLevel: null,
     regularHours: null,
     minutesAgo: null,
+    liveScore: 0,
     coverAmount: null,
     musicTags: [],
     estimate: null,
@@ -99,5 +102,36 @@ describe("Live Map pins", () => {
       "near",
       "far",
     ]);
+  });
+
+  it("glows only for live Filling Up / Busy / Packed reports with a score", () => {
+    const pins = [
+      pin({ id: "filling", crowdLevel: "filling_up", minutesAgo: 2, liveScore: 1 }),
+      pin({ id: "busy", crowdLevel: "busy", minutesAgo: 5, liveScore: 3 }),
+      pin({ id: "packed", crowdLevel: "packed", minutesAgo: 1, liveScore: 6 }),
+      pin({ id: "empty", crowdLevel: "empty", minutesAgo: 10, liveScore: 2 }),
+      pin({ id: "stale", crowdLevel: "busy", minutesAgo: 120, liveScore: 1 }),
+      pin({ id: "estimate", estimate: { level: "packed", source: "heuristic" }, liveScore: 0 }),
+      pin({ id: "noScore", crowdLevel: "busy", minutesAgo: 5, liveScore: 0 }),
+    ];
+    expect(glowPoints(pins).map((g) => g.score)).toEqual([1, 3, 6]);
+  });
+});
+
+describe("Live Map glow strength", () => {
+  it("no glow without a score", () => {
+    expect(glowStyle(0)).toBeNull();
+    expect(glowStyle(-1)).toBeNull();
+  });
+
+  it("1 check-in is faint but visible, saturates at 5", () => {
+    const one = glowStyle(1)!;
+    const three = glowStyle(3)!;
+    const five = glowStyle(LIVE_SCORE_SATURATION)!;
+    expect(LIVE_SCORE_SATURATION).toBe(5);
+    expect(one.opacity).toBeGreaterThanOrEqual(0.34);
+    expect(one.radius).toBeLessThan(three.radius);
+    expect(three.radius).toBeLessThan(five.radius);
+    expect(glowStyle(12)).toEqual(five);
   });
 });
