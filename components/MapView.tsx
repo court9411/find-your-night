@@ -6,9 +6,9 @@ import { DARK_MAP_STYLE, MAP_BACKGROUND } from "@/lib/mapStyle";
 import { shortName } from "@/lib/shortName";
 import { VenuePin, crowdLevelPinColor, crowdLevelLabel, NO_DATA_PIN_COLOR } from "@/lib/checkin";
 import { Coords } from "@/lib/geo";
-import { MapFilter, estimateText, estimatedLevel, glowPoints, liveLevel, pinLabelDetail, pinMatchesFilter } from "@/lib/mapPins";
+import { MapFilter, estimateText, estimatedLevel, glowScore, liveLevel, pinLabelDetail, pinMatchesFilter } from "@/lib/mapPins";
 import { createLiveDensityOverlay, LiveDensityOverlayHandle } from "@/lib/liveDensityOverlay";
-import { clusterBubbleSize, clusterPoints, clusterRadius, crowdHeat, levelForHeat } from "@/lib/mapClusters";
+import { GlowSpot, clusterBubbleSize, clusterGlowSpots, clusterPoints, clusterRadius, crowdHeat, levelForHeat } from "@/lib/mapClusters";
 
 interface Props {
   venues: VenuePin[];
@@ -91,9 +91,15 @@ export default function MapView({
           gestureHandling: "greedy",
         });
         mapRef.current = map;
-        // Glow first: it paints in overlayLayer, under the pin layer.
+        // Glow first: it paints in overlayLayer, under the pin layer. The pin
+        // layer feeds it spots on every draw (it alone knows the clusters).
         glowRef.current = createLiveDensityOverlay(map);
-        layerRef.current = createPinLayer(g, map, (pin) => callbacks.current.onPinClick(pin));
+        layerRef.current = createPinLayer(
+          g,
+          map,
+          (pin) => callbacks.current.onPinClick(pin),
+          (spots) => glowRef.current?.setSpots(spots)
+        );
         map.addListener("idle", () => {
           const c = map.getCenter();
           if (c) callbacks.current.onIdle?.({ lat: c.lat(), lng: c.lng() });
@@ -119,11 +125,6 @@ export default function MapView({
   useEffect(() => {
     if (mapReady) layerRef.current?.update(venues, filter, userLocation);
   }, [mapReady, venues, filter, userLocation]);
-
-  // "People are here" glow — only behind pins the current filter shows.
-  useEffect(() => {
-    if (mapReady) glowRef.current?.setPoints(glowPoints(venues.filter((v) => pinMatchesFilter(v, filter))));
-  }, [mapReady, venues, filter]);
 
   useEffect(() => {
     if (mapReady) layerRef.current?.setTopInset(labelTopInset);
@@ -207,7 +208,12 @@ interface PinEls {
   label: HTMLSpanElement;
 }
 
-function createPinLayer(g: typeof google, map: google.maps.Map, onClick: (pin: VenuePin) => void): PinLayerApi {
+function createPinLayer(
+  g: typeof google,
+  map: google.maps.Map,
+  onClick: (pin: VenuePin) => void,
+  onGlow: (spots: GlowSpot[]) => void
+): PinLayerApi {
   let pins: VenuePin[] = [];
   // Latest data per id — click handlers read from here so they never hold a stale pin.
   const pinById = new Map<string, VenuePin>();
@@ -362,6 +368,9 @@ function createPinLayer(g: typeof google, map: google.maps.Map, onClick: (pin: V
         items.filter((it) => it.matches).map((it) => ({ id: it.pin.id, x: it.pt.x, y: it.pt.y, heat: crowdHeat(it.level) })),
         clusterRadius(zoom)
       );
+      // "People are here" glow: one per bubble or lone pin, only for pins the
+      // filter shows, sized by the strongest member (clusterGlowSpots).
+      onGlow(clusterGlowSpots(groups, (id) => { const it = byId.get(id); return it ? glowScore(it.pin) : 0; }));
       let used = 0;
       for (const grp of groups) {
         if (grp.members.length < 2) continue;

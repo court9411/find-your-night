@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clusterPoints, clusterRadius, crowdHeat, levelForHeat } from "./mapClusters";
+import { clusterGlowSpots, clusterPoints, clusterRadius, crowdHeat, levelForHeat } from "./mapClusters";
 
 describe("map clustering", () => {
   it("merges points inside the radius and keeps the rest single", () => {
@@ -56,5 +56,35 @@ describe("map clustering", () => {
       { id: "b", x: 0, y: 0, heat: 0 },
     ];
     expect(clusterPoints(pts, 0)).toHaveLength(2);
+  });
+});
+
+describe("cluster glow", () => {
+  // Glow scores per venue (0 = doesn't glow: Empty, estimate, no report).
+  const scores: Record<string, number> = { motr: 1, pitiful: 4, woodward: 0, alice: 0, quiet: 0, leo: 0.3 };
+  const scoreOf = (id: string) => scores[id] ?? 0;
+  const p = (id: string, x: number, y: number, heat = 0) => ({ id, x, y, heat });
+
+  it("one glow per bubble, centered on it, at the strongest member's score", () => {
+    const clusters = clusterPoints([p("motr", 0, 0, 2), p("pitiful", 10, 0, 3), p("woodward", 5, 8)], 22);
+    expect(clusters).toHaveLength(1);
+    const spots = clusterGlowSpots(clusters, scoreOf);
+    expect(spots).toEqual([{ x: clusters[0].x, y: clusters[0].y, score: 4 }]);
+  });
+
+  it("strongest, not the sum", () => {
+    const spots = clusterGlowSpots(clusterPoints([p("motr", 0, 0, 2), p("leo", 5, 0, 2)], 22), scoreOf);
+    expect(spots.map((s) => s.score)).toEqual([1]);
+  });
+
+  it("no glow for a bubble with no glowing member", () => {
+    expect(clusterGlowSpots(clusterPoints([p("alice", 0, 0, 1), p("quiet", 5, 0)], 22), scoreOf)).toEqual([]);
+  });
+
+  it("lone pins glow at their own spot; clustered members don't glow twice", () => {
+    const clusters = clusterPoints([p("motr", 0, 0, 2), p("pitiful", 10, 0, 3), p("leo", 300, 40, 2)], 22);
+    const spots = clusterGlowSpots(clusters, scoreOf);
+    expect(spots).toHaveLength(2);
+    expect(spots).toContainEqual({ x: 300, y: 40, score: 0.3 });
   });
 });

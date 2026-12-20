@@ -3,7 +3,7 @@ import { VenuePin } from "./checkin";
 import {
   pinMatchesFilter,
   pinMetaLine,
-  glowPoints,
+  glowScore,
   nearbyPins,
   liveLevel,
   estimatedLevel,
@@ -114,7 +114,7 @@ describe("Live Map pins", () => {
       pin({ id: "estimate", estimate: { level: "packed", source: "heuristic" }, liveScore: 0 }),
       pin({ id: "noScore", crowdLevel: "busy", minutesAgo: 5, liveScore: 0 }),
     ];
-    expect(glowPoints(pins).map((g) => g.score)).toEqual([1, 3, 6]);
+    expect(pins.map(glowScore)).toEqual([1, 3, 6, 0, 0, 0, 0]);
   });
 });
 

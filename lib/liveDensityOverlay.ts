@@ -1,10 +1,11 @@
-import { GlowPoint } from "@/lib/mapPins";
+import { GlowSpot } from "@/lib/mapClusters";
 
 // Google removed the Maps JS visualization library's HeatmapLayer as of
 // v3.65 (May 2026) — it now throws at construction time. This is a
-// hand-rolled replacement: one radial-gradient glow div per venue with
-// recent check-ins, positioned via OverlayView's own projection so it stays
-// correct across pan/zoom, same as HeatmapLayer would have.
+// hand-rolled replacement: one radial-gradient glow div per spot. The pin
+// layer (components/MapView.tsx) hands over spots in div-pixel space on every
+// draw, already merged per cluster bubble, so a glow always sits centered on
+// the pin or bubble it belongs to across pan/zoom.
 //
 // The glow means "people are here" and is warm white (--glow), never a
 // crowd color: the pin's dot is the crowd signal (Filling Up is green, so a
@@ -46,7 +47,7 @@ function glowRgb(): string {
 function buildOverlayClass() {
   return class LiveDensityOverlay extends google.maps.OverlayView {
     private div: HTMLDivElement | null = null;
-    private points: GlowPoint[] = [];
+    private spots: GlowSpot[] = [];
     private rgb = GLOW_FALLBACK_RGB;
 
     onAdd() {
@@ -66,22 +67,21 @@ function buildOverlayClass() {
       this.div = null;
     }
 
-    setPoints(points: GlowPoint[]) {
-      this.points = points;
+    setSpots(spots: GlowSpot[]) {
+      this.spots = spots;
       this.draw();
     }
 
+    // Spots are already in div pixels (projected by the pin layer, which
+    // pushes fresh ones on each of its draws), so no projection here.
     draw() {
       const div = this.div;
-      const projection = this.getProjection();
-      if (!div || !projection) return;
+      if (!div) return;
 
       div.innerHTML = "";
-      for (const p of this.points) {
-        const style = glowStyle(p.score);
+      for (const point of this.spots) {
+        const style = glowStyle(point.score);
         if (!style) continue;
-        const point = projection.fromLatLngToDivPixel(new google.maps.LatLng(p.lat, p.lng));
-        if (!point) continue;
 
         const { radius, opacity } = style;
         const glow = document.createElement("div");
@@ -99,7 +99,7 @@ function buildOverlayClass() {
 }
 
 export interface LiveDensityOverlayHandle {
-  setPoints: (points: GlowPoint[]) => void;
+  setSpots: (spots: GlowSpot[]) => void;
   remove: () => void;
 }
 
@@ -110,7 +110,7 @@ export function createLiveDensityOverlay(map: google.maps.Map): LiveDensityOverl
   const overlay = new Overlay();
   overlay.setMap(map);
   return {
-    setPoints: (points) => overlay.setPoints(points),
+    setSpots: (spots) => overlay.setSpots(spots),
     remove: () => overlay.setMap(null),
   };
 }

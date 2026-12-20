@@ -109,3 +109,28 @@ function makeCluster(members: ClusterPoint[]): Cluster {
     heat: Math.max(...members.map((m) => m.heat)),
   };
 }
+
+/** One Live Map glow, in the same div-pixel space as the clusters. */
+export interface GlowSpot {
+  x: number;
+  y: number;
+  /** live_score driving size/brightness (see glowStyle). */
+  score: number;
+}
+
+/**
+ * Glow spots for the current clustering: one per cluster (a lone pin is a
+ * one-member cluster), centered where the bubble or pin is drawn, sized by
+ * the STRONGEST member's glow score — not the sum, so three bars with one
+ * report each never look like three people at one place. A cluster with no
+ * glowing member (only Empty, estimates or no reports) gets no glow, which
+ * keeps the glow in step with the bubble's ring color.
+ */
+export function clusterGlowSpots(clusters: Cluster[], glowScoreOf: (id: string) => number): GlowSpot[] {
+  const spots: GlowSpot[] = [];
+  for (const c of clusters) {
+    const score = Math.max(0, ...c.members.map((m) => glowScoreOf(m.id)));
+    if (score > 0) spots.push({ x: c.x, y: c.y, score });
+  }
+  return spots;
+}

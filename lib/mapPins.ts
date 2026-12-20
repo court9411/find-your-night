@@ -35,30 +35,19 @@ export function estimatedLevel(pin: VenuePin): CrowdLevel | null {
   return pin.estimate?.level ?? null;
 }
 
-export interface GlowPoint {
-  lat: number;
-  lng: number;
-  /** live_score — see VenuePin.liveScore. */
-  score: number;
-}
-
 /** Crowd levels whose reports glow. An "Empty" report never glows: the glow
  *  says "people are here", which an Empty report contradicts. */
 const GLOWING_LEVELS: ReadonlySet<CrowdLevel> = new Set<CrowdLevel>(["filling_up", "busy", "packed"]);
 
 /**
- * Live Map "people are here" glow points: only live (≤90 min) reports of
- * Filling Up / Busy / Packed with a positive live score. Estimates never
- * glow — an estimate is never presented as a report.
+ * Live Map "people are here" glow strength for one pin: its live score when
+ * it has a live (≤90 min) Filling Up / Busy / Packed report, otherwise 0 (no
+ * glow). Estimates never glow — an estimate is never presented as a report.
  */
-export function glowPoints(pins: VenuePin[]): GlowPoint[] {
-  const points: GlowPoint[] = [];
-  for (const pin of pins) {
-    const level = liveLevel(pin);
-    if (!level || !GLOWING_LEVELS.has(level) || !(pin.liveScore > 0)) continue;
-    points.push({ lat: pin.lat, lng: pin.lng, score: pin.liveScore });
-  }
-  return points;
+export function glowScore(pin: VenuePin): number {
+  const level = liveLevel(pin);
+  if (!level || !GLOWING_LEVELS.has(level) || !(pin.liveScore > 0)) return 0;
+  return pin.liveScore;
 }
 
 export function pinMatchesFilter(pin: VenuePin, filter: MapFilter): boolean {
