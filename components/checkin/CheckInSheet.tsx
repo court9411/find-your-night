@@ -8,6 +8,7 @@ import { useLocation } from "@/lib/useLocation";
 import { usePhotoCapture } from "@/lib/usePhotoCapture";
 import { compressImage } from "@/lib/imageCompression";
 import { track } from "@/lib/analytics";
+import { firstTouchUtm } from "@/lib/campaign";
 import { CHECKIN_MUSIC_TAGS, CROWD_LEVEL_OPTIONS, CrowdLevel, crowdLevelLabel, crowdLevelPinColor } from "@/lib/checkin";
 import { CHECKIN_POINTS } from "@/lib/checkinPoints";
 import { CheckinPosted } from "@/lib/checkinPrompt";
@@ -137,6 +138,12 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
 
       track("checkin_completed", {
         venue_id: venue.id,
+        // venues has no slug column; the name makes PostHog breakdowns readable.
+        venue_name: venue.name,
+        is_anonymous: anonymous,
+        // How this tab session arrived (e.g. NYE card vs bar tent + venue),
+        // independent of PostHog's person merging on anonymous sign-in.
+        ...firstTouchUtm(),
         crowd_level: crowdLevel,
         points: typeof data.pointsAwarded === "number" ? data.pointsAwarded : 0,
         is_update: isUpdate,

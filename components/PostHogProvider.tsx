@@ -5,6 +5,7 @@ import { PostHogProvider as PHProvider } from "posthog-js/react";
 import { Suspense, useEffect } from "react";
 import PostHogPageView from "./PostHogPageView";
 import { getAnonId } from "@/lib/anon";
+import { rememberCampaign } from "@/lib/campaign";
 import { createClient } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
 
@@ -21,6 +22,9 @@ function personProps(user: User): Record<string, unknown> {
 
 export default function PostHogProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
+    // Before anything can navigate away: "/" redirects to /results without
+    // the query string, so read the landing URL's utm_* now.
+    rememberCampaign();
     const key = process.env.NEXT_PUBLIC_POSTHOG_KEY;
     if (!key) return;
     posthog.init(key, {
@@ -67,6 +71,12 @@ export default function PostHogProvider({ children }: { children: React.ReactNod
 
   return (
     <PHProvider client={posthog}>
+      {/* Keep this Suspense. React runs child effects before parent effects,
+          and posthog.capture() before posthog.init() is silently dropped.
+          Content inside a Suspense boundary hydrates in a later pass, after
+          this component's effect has run init(), so the first $pageview —
+          the one carrying a QR scan's utm_* — is never lost. Verified
+          2026-12-20 on static (/ , /map) and dynamic (/events) pages. */}
       <Suspense fallback={null}>
         <PostHogPageView />
       </Suspense>
