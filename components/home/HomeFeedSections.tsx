@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { PromoterEvent } from "@/lib/promoterEvent";
 import { Venue } from "@/lib/types";
 import { Coords } from "@/lib/geo";
-import { getCincyDayAndMinutes } from "@/lib/cincyDate";
+import { getCincyDayAndMinutes, getTonightDateString } from "@/lib/cincyDate";
 import { HomeWindow } from "@/lib/happening";
 import { eventToRow, eatDrinkVenueToRow, venueToRow } from "@/lib/feedRows";
 import { VENUE_DETAIL_BACK_KEY } from "@/lib/storageKeys";
@@ -19,9 +19,11 @@ import { FeedRowData } from "@/components/feed/FeedRow";
 const DAYTIME_CUTOFF_HOUR = 17;
 
 const LINEUP_ROWS = 6;
-/** Fetch well past what shows: tonight's events are claimed by the hero rail, so the Lineup backfills from later dates. */
-const LINEUP_FETCH = 40;
+/** Fetch well past what shows: the hero rail claims some of tonight's events,
+ *  every other one tonight must still fit here (NYE), then later dates. */
+const LINEUP_FETCH = 80;
 const BIG_SHOWS_ROWS = 4;
+const BIG_SHOWS_FETCH = 40;
 const EAT_DRINK_ROWS = 5;
 const GOOD_TIME_ROWS = 5;
 const DAYTIME_ROWS = 4;
@@ -104,7 +106,7 @@ export default function HomeFeedSections({ userId, coords, preciseCoords, homeWi
   const rightNow = homeWindow !== "weekend";
 
   const lineup = usePostList<PromoterEvent>("/api/events/lineup", { limit: LINEUP_FETCH }, pickEvents);
-  const bigShows = usePostList<PromoterEvent>("/api/events/big-shows", { limit: 15 }, pickEvents);
+  const bigShows = usePostList<PromoterEvent>("/api/events/big-shows", { limit: BIG_SHOWS_FETCH }, pickEvents);
   const eatDrink = usePostList<Venue>(
     "/api/home/eat-drink",
     { lat: preciseCoords?.lat ?? null, lng: preciseCoords?.lng ?? null, limit: EAT_DRINK_ROWS },
@@ -171,11 +173,15 @@ export default function HomeFeedSections({ userId, coords, preciseCoords, homeWi
   // Each event occurrence once per screen: the top rail claims first, then
   // The Lineup, then Big Shows; later rails backfill from their own lists.
   // Keyed by id + night (never name/venue), so separate performances of a
-  // multi-date show stay separate.
+  // multi-date show stay separate. Every event tonight stays reachable on a
+  // big night (NYE): whatever the top rail doesn't show is kept in its rail
+  // ahead of later dates, past the row cap behind "Show N more tonight".
+  const tonight = getTonightDateString();
+  const isTonight = (e: PromoterEvent) => e.date === tonight;
   const [lineupClaimed, bigShowsClaimed] = claimAcrossSections(
     [
-      { rows: lineupEvents, show: LINEUP_ROWS },
-      { rows: bigShowEvents, show: BIG_SHOWS_ROWS },
+      { rows: lineupEvents, show: LINEUP_ROWS, keepAll: isTonight },
+      { rows: bigShowEvents, show: BIG_SHOWS_ROWS, keepAll: isTonight },
     ],
     eventOccurrenceKey,
     MIN_ROWS,
@@ -200,7 +206,9 @@ export default function HomeFeedSections({ userId, coords, preciseCoords, homeWi
     <div className="flex flex-col gap-7">
       <RowSection
         title="The Lineup"
-        rows={lineupShown}
+        rows={lineupShown?.slice(0, LINEUP_ROWS) ?? null}
+        moreRows={lineupShown?.slice(LINEUP_ROWS)}
+        moreLabel="more tonight"
         userId={userId}
         seeMoreHref={lineupEvents && lineupEvents.length > LINEUP_ROWS ? "/events" : undefined}
         onRowClick={lineupShown ? eventClickHandler("lineup", "fyn_lineup_queue", lineupShown, lineup) : undefined}
@@ -238,7 +246,9 @@ export default function HomeFeedSections({ userId, coords, preciseCoords, homeWi
 
       <RowSection
         title="Big Shows"
-        rows={bigShowsShown}
+        rows={bigShowsShown?.slice(0, BIG_SHOWS_ROWS) ?? null}
+        moreRows={bigShowsShown?.slice(BIG_SHOWS_ROWS)}
+        moreLabel="more tonight"
         userId={userId}
         seeMoreHref={bigShowEvents && bigShowEvents.length > BIG_SHOWS_ROWS ? "/events/big-shows" : undefined}
         onRowClick={bigShowsShown ? eventClickHandler("big_shows", "fyn_big_shows_queue", bigShowsShown, bigShows) : undefined}

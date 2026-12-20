@@ -59,9 +59,12 @@ export function eventOccurrenceKey(e: { id: string; date: string | null }): stri
  * then vanish. A section left with fewer than `minRows` hides itself, so
  * it claims nothing. `preclaimed` = keys an earlier rail outside this call
  * already shows; null means that rail is still loading, so everything waits.
+ * `keepAll` marks rows a section must never cut (tonight's events on a big
+ * night): every unclaimed one is kept, in order, and `show` only caps the
+ * rest — so nothing tonight drops off the screen behind tomorrow's rows.
  */
 export function claimAcrossSections<T>(
-  sections: { rows: T[] | null; show: number }[],
+  sections: { rows: T[] | null; show: number; keepAll?: (row: T) => boolean }[],
   id: (row: T) => string,
   minRows: number,
   preclaimed: Iterable<string> | null = []
@@ -69,12 +72,14 @@ export function claimAcrossSections<T>(
   if (preclaimed === null) return sections.map(() => null);
   const claimed = new Set<string>(preclaimed);
   let blocked = false;
-  return sections.map(({ rows, show }) => {
+  return sections.map(({ rows, show, keepAll }) => {
     if (rows === null || blocked) {
       blocked = true;
       return null;
     }
-    const kept = rows.filter((r) => !claimed.has(id(r))).slice(0, show);
+    const free = rows.filter((r) => !claimed.has(id(r)));
+    let room = Math.max(show - (keepAll ? free.filter(keepAll).length : 0), 0);
+    const kept = free.filter((r) => (keepAll?.(r) ? true : room-- > 0));
     if (kept.length >= minRows) kept.forEach((r) => claimed.add(id(r)));
     return kept;
   });

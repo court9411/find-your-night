@@ -115,6 +115,26 @@ describe("events once per screen (hero → Lineup → Big Shows)", () => {
     expect(l!.map((e) => `${e.id}@${e.date}`)).toEqual(["karaoke@2026-12-27", "six-1@2027-01-05", "six-2@2027-01-06"]);
   });
 
+  it("big night (NYE): every event tonight the hero doesn't show stays, ahead of tomorrow", () => {
+    const night = "2026-12-31";
+    const tonight = Array.from({ length: 30 }, (_, i) => ev(`t${i + 1}`, night));
+    const hero = tonight.filter((_, i) => i % 2 === 0).slice(0, 16).map(eventOccurrenceKey); // 15 of them
+    const lineup = [...tonight, ev("m1", "2027-01-01"), ev("m2", "2027-01-01")];
+    const isTonight = (e: Ev) => e.date === night;
+    const [l] = claimAcrossSections([{ rows: lineup, show: 6, keepAll: isTonight }], eventOccurrenceKey, 2, hero);
+    expect(l!.length).toBe(15);
+    expect(l!.every(isTonight)).toBe(true);
+    const onScreen = new Set([...hero, ...l!.map(eventOccurrenceKey)]);
+    expect(tonight.every((e) => onScreen.has(eventOccurrenceKey(e)))).toBe(true);
+  });
+
+  it("quiet night: tonight's leftovers first, then later dates up to the cap", () => {
+    const hero = [ev("a", "2026-12-20")].map(eventOccurrenceKey);
+    const lineup = [ev("a", "2026-12-20"), ev("b", "2026-12-20"), ev("c", "2026-12-21"), ev("d", "2026-12-22"), ev("e", "2026-12-23")];
+    const [l] = claimAcrossSections([{ rows: lineup, show: 3, keepAll: (e) => e.date === "2026-12-20" }], eventOccurrenceKey, 2, hero);
+    expect(l!.map((e) => e.id)).toEqual(["b", "c", "d"]);
+  });
+
   it("waits while the hero is still loading", () => {
     expect(claimAcrossSections([{ rows: [ev("a", "2026-12-21")], show: 2 }], eventOccurrenceKey, 2, null)).toEqual([null]);
   });
