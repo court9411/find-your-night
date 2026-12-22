@@ -31,7 +31,7 @@ export default function SaveProgressPrompt({ points, onDone }: Props) {
   return (
     <>
       <div
-        className="fixed inset-x-0 z-[58] px-gutter animate-toastPop"
+        className="fixed inset-x-0 z-[58] px-gutter animate-sheetUp"
         style={{ bottom: "calc(var(--nav-space, 0px) + 12px)" }}
         role="dialog"
         aria-label="Save your Scout progress"
