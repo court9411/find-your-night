@@ -34,15 +34,18 @@ export default function SaveProgressPrompt({ points, onDone }: Props) {
         className="fixed inset-x-0 z-[58] px-gutter animate-sheetUp"
         style={{ bottom: "calc(var(--nav-space, 0px) + 12px)" }}
         role="dialog"
-        aria-label="Save your Scout progress"
+        aria-label="You're in the running for $25"
       >
         <div className="mx-auto max-w-md rounded-card border border-line bg-surface-2 p-4 shadow-[0_8px_24px_rgba(0,0,0,0.5)]">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[15px] font-bold">Save your Scout progress</p>
+              <p className="text-[15px] font-bold">You&rsquo;re in the running for $25</p>
               <p className="mt-0.5 text-meta text-muted">
-                {points > 0 ? `Keep your +${points} pts` : "Keep your check-ins"} and Scout tier on any phone. Just your
-                email, no password.
+                Add your email so we can reach you if you win &mdash; and keep your Scout points.{" "}
+                {/* New tab: leaving the page would close this prompt. */}
+                <a href="/rules" target="_blank" rel="noopener" className="font-semibold text-foreground underline underline-offset-2">
+                  Rules
+                </a>
               </p>
             </div>
             <button
