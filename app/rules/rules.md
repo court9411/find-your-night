@@ -22,7 +22,7 @@ There are two ways to enter. Both count the same.
 **B. Free online entry (no venue visit needed).** Fill out the free entry form at https://forms.gle/QSzSnMGA27i3GqVs7. Each submission is one entry, up to **3 entries per day**.
 
 **To be eligible to win, an entry must be tied to an email address we can reach:**
-- For check-in entries, add and confirm an email on your Find Your Night account (the "Save your Scout progress" option in the app) before the drawing.
+- For check-in entries, add and confirm an email on your Find Your Night account (tap "Save with email" after you check in) before the drawing.
 - For form entries, enter your email on the form.
 
 These entries don't count: check-ins hidden after a report or by moderation, test check-ins made by staff, and entries over the limits above.
@@ -40,7 +40,7 @@ We'll email the winner at the address tied to the winning entry. The winner must
 We may disqualify any entry or person that we reasonably believe is trying to cheat. That includes using multiple accounts, faking a location, posting false check-ins, or using automated tools. Our decisions on eligibility and winners are final.
 
 ## 9. Your information
-We use the information you give us only to run this giveaway and contact the winner, and we handle it as described in our privacy policy.
+We use the information you give us only to run this giveaway and contact the winner. We don't sell it or share it with anyone else.
 
 ## 10. Liability
 By entering, you agree that the sponsor is not responsible for technical problems, lost or late entries, or any injury, loss or damage connected with entering or accepting a prize, except where the law doesn't allow this limitation. Please drink responsibly and never drive impaired.

@@ -84,7 +84,7 @@ export default function SaveProgressPrompt({ points, onDone }: Props) {
             setAuthOpen(false);
             onDone();
           }}
-          title="Save your Scout progress"
+          title="Add your email to enter"
           subtitle="We'll send a 6-digit code. No password — your check-ins and points stay with you."
         />
       )}
