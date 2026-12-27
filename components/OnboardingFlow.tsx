@@ -21,6 +21,7 @@ import { RESULTS_KEY, RESULT_BACK_KEY } from "@/lib/storageKeys";
 import ProfileIdentityForm from "@/components/profile/ProfileIdentityForm";
 import { EmailCodeMode, sendEmailCode, verifyEmailCode } from "@/lib/emailOtp";
 import LinkConfirmPanel from "@/components/auth/LinkConfirmPanel";
+import LegalNotice from "@/components/legal/LegalNotice";
 
 export const ONBOARDED_KEY = "fyn:onboarded";
 export const ONBOARD_PREFS_KEY = "fyn:onboardPrefs";
@@ -465,6 +466,7 @@ export default function OnboardingFlow() {
                 <PrimaryButton type="submit" disabled={emailLoading || !email.trim()}>
                   {emailLoading ? "Sending…" : "Save My Spot"}
                 </PrimaryButton>
+                <LegalNotice />
               </form>
             </>
           ) : (

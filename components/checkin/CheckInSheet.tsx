@@ -16,6 +16,7 @@ import type { CheckinContext } from "@/lib/checkinContext";
 import Chip from "@/components/ui/Chip";
 import SaveAuthModal from "@/components/SaveAuthModal";
 import { isAnonymousUser } from "@/lib/authUser";
+import LegalNotice from "@/components/legal/LegalNotice";
 
 interface Props {
   venue: { id: string; name: string };
@@ -343,6 +344,7 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
                   ? "Update report"
                   : "Post check-in"}
         </button>
+        {!seedMode && <LegalNotice className="mt-2" />}
         <p className="mt-2 text-center text-meta text-muted">
           We check your location once to confirm you&apos;re here. It&apos;s never shown to anyone.
         </p>

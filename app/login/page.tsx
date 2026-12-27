@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import PicksLink from "@/components/PicksLink";
 import { EmailCodeMode, sendEmailCode, verifyEmailCode } from "@/lib/emailOtp";
 import LinkConfirmPanel from "@/components/auth/LinkConfirmPanel";
+import LegalNotice from "@/components/legal/LegalNotice";
 
 const RESEND_COOLDOWN = 120; // seconds
 
@@ -155,6 +156,7 @@ function LoginForm() {
           >
             {loading ? "Sending…" : "Send Code"}
           </button>
+          <LegalNotice />
         </form>
 
         <p className="text-xs text-muted text-center max-w-xs">

@@ -4,6 +4,7 @@ import Tag from "@/components/ui/Tag";
 import HostingCard from "@/components/profile/HostingCard";
 import { LEVELS } from "@/lib/scoutProgress";
 import { CHECKIN_POINTS } from "@/lib/checkinPoints";
+import LegalLinks from "@/components/legal/LegalLinks";
 
 /**
  * Signed-out You tab: show what an account gets you, then sign in or keep
@@ -83,6 +84,8 @@ export default function SignedOutProfile({ guestScout = false }: { guestScout?: 
       <div className="mt-8">
         <HostingCard />
       </div>
+
+      <LegalLinks className="mt-6" />
     </main>
   );
 }

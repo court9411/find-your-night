@@ -18,6 +18,7 @@ import HostingCard from "@/components/profile/HostingCard";
 import DeleteAccountSheet from "@/components/profile/DeleteAccountSheet";
 import { GoingList, NightHistoryList, SavedSpotsList } from "@/components/profile/ProfileLists";
 import { isAccountUser, isAnonymousUser } from "@/lib/authUser";
+import LegalLinks from "@/components/legal/LegalLinks";
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -253,6 +254,8 @@ export default function ProfilePage() {
       </button>
 
       <DeleteAccountSheet />
+
+      <LegalLinks />
     </main>
   );
 }

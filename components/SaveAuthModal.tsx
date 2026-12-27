@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
 import { EmailCodeMode, sendEmailCode, verifyEmailCode } from "@/lib/emailOtp";
 import LinkConfirmPanel from "@/components/auth/LinkConfirmPanel";
+import LegalNotice from "@/components/legal/LegalNotice";
 
 interface SaveAuthModalProps {
   onClose: () => void;
@@ -116,6 +117,7 @@ export default function SaveAuthModal({
               >
                 {loading ? "Sending…" : "Send Code"}
               </button>
+              <LegalNotice />
               <button
                 type="button"
                 onClick={onClose}
