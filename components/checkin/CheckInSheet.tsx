@@ -248,7 +248,7 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
                 role="radio"
                 aria-checked={active}
                 onClick={() => setCrowdLevel(opt.value)}
-                className={`h-[72px] rounded-card border flex items-center gap-3 px-4 text-left transition-colors active:scale-[0.98] ${
+                className={`h-16 rounded-card border flex items-center gap-3 px-4 text-left transition-colors active:scale-[0.98] ${
                   active ? "bg-surface-2 border-foreground" : "bg-surface-2/50 border-line"
                 }`}
               >
@@ -260,7 +260,7 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
         </div>
 
         {/* Optional one-tap extras */}
-        <div className="mt-5 flex flex-col gap-4">
+        <div className="mt-4 flex flex-col gap-3">
           {prefilled && <p className="text-meta text-muted">Pre-filled from tonight&apos;s last report — tap to change.</p>}
 
           <ChipRow label="Cover">
@@ -328,11 +328,13 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
           </p>
         )}
 
+        {/* Consent sits above the button: nobody reaches "Post check-in" without passing it. */}
+        {!seedMode && <LegalNotice className="mt-3" />}
         <button
           type="button"
           onClick={handleSubmit}
           disabled={submitting || !crowdLevel || coolingMinutes > 0}
-          className="mt-4 w-full h-[52px] rounded-full bg-accent hover:bg-accent-hover text-black text-[17px] font-bold active:scale-[0.98] transition-transform disabled:opacity-40"
+          className={`${seedMode ? "mt-4" : "mt-2"} w-full h-[52px] rounded-full bg-accent hover:bg-accent-hover text-black text-[17px] font-bold active:scale-[0.98] transition-transform disabled:opacity-40`}
         >
           {submitting
             ? "Posting…"
@@ -344,7 +346,6 @@ export default function CheckInSheet({ venue, onClose, onPosted }: Props) {
                   ? "Update report"
                   : "Post check-in"}
         </button>
-        {!seedMode && <LegalNotice className="mt-2" />}
         <p className="mt-2 text-center text-meta text-muted">
           We check your location once to confirm you&apos;re here. It&apos;s never shown to anyone.
         </p>
