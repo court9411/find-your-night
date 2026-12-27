@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Dancing_Script } from "next/font/google";
-import { Analytics } from "@vercel/analytics/react";
+import VercelAnalytics from "@/components/VercelAnalytics";
 import InstallPrompt from "@/components/InstallPrompt";
 import PostHogProvider from "@/components/PostHogProvider";
 import AppShell from "@/components/AppShell";
@@ -55,7 +55,7 @@ export default function RootLayout({
         <PostHogProvider>
           <AppShell>{children}</AppShell>
           <InstallPrompt />
-          <Analytics />
+          <VercelAnalytics />
         </PostHogProvider>
       </body>
     </html>

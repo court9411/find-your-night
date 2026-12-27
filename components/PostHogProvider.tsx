@@ -6,6 +6,7 @@ import { Suspense, useEffect } from "react";
 import PostHogPageView from "./PostHogPageView";
 import { getAnonId } from "@/lib/anon";
 import { rememberCampaign } from "@/lib/campaign";
+import { scrubPostHogEvent } from "@/lib/analyticsScrub";
 import { createClient } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
 
@@ -32,6 +33,18 @@ export default function PostHogProvider({ children }: { children: React.ReactNod
       capture_pageview: false,
       capture_pageleave: true,
       persistence: "localStorage",
+      // /results?lat=…&lng=… carries the user's GPS: strip lat/lng/precise
+      // from every URL in every event ($current_url, $referrer, session
+      // entry / initial URLs, $set, $set_once, autocapture hrefs). utm_* stay.
+      before_send: scrubPostHogEvent,
+      // No /flags call: it sends the stored initial URL/referrer as person
+      // properties and doesn't go through before_send. The app uses no
+      // feature flags or surveys. This also skips the remote project config,
+      // so turn on here what it enabled (checked 2026-12-27: web vitals and
+      // heatmaps; replay, surveys, exceptions, dead clicks all off).
+      advanced_disable_flags: true,
+      capture_performance: { web_vitals: true, network_timing: true },
+      enable_heatmaps: true,
     });
     // Once per browser session (a tab reopened later counts as a new open).
     try {
