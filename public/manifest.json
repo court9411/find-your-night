@@ -1,6 +1,6 @@
 {
   "name": "Find Your Night",
-  "short_name": "Find Your Night",
+  "short_name": "FYN",
   "description": "AI-powered nightlife and experience discovery for tonight.",
   "start_url": "/",
   "display": "standalone",

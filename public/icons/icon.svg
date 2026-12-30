@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#09090F"/>
-  <circle cx="256" cy="256" r="160" fill="#FF6B35" opacity="0.15"/>
-  <text x="50%" y="58%" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="220" fill="#FF6B35">FN</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><rect width="1024" height="1024" fill="#09090F"/><path fill="#2EE66B" transform="translate(378.67 265.67) scale(11.1111)" d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/><path fill="#FFFFFF" transform="translate(166.16 725.00) scale(0.19774 -0.30000)" d="M1078 640V450H320V365H940V195H320V0H70V640Z"/><path fill="#FFFFFF" transform="translate(389.21 725.00) scale(0.19774 -0.30000)" d="M1065 640 660 163V0H410V163L5 640H300L629 225H444L770 640Z"/><path fill="#FFFFFF" transform="translate(600.78 725.00) scale(0.19774 -0.30000)" d="M1073 196 980 143V640H1230V0H980L227 436L320 490V0H70V640H320Z"/></svg>

@@ -1,4 +1,4 @@
-const CACHE_NAME = "find-your-night-v2";
+const CACHE_NAME = "find-your-night-v3";
 const PRECACHE_URLS = ["/", "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
