@@ -27,6 +27,7 @@ import NearbyCheckInCard from "@/components/checkin/NearbyCheckInCard";
 import Toast from "@/components/ui/Toast";
 import { CheckinPosted, checkinPostedToast } from "@/lib/checkinPrompt";
 import { preloadLiveMap, takePins } from "@/lib/mapPreload";
+import AddToPhonePrompt from "@/components/checkin/AddToPhonePrompt";
 import SaveProgressPrompt from "@/components/checkin/SaveProgressPrompt";
 
 // Kick off the Maps script and the pins request as soon as this module
@@ -72,6 +73,8 @@ export default function MapExplorer() {
   const [toast, setToast] = useState<string | null>(null);
   // Checked in without an account → offer to save the Scout progress.
   const [saveProgressPoints, setSaveProgressPoints] = useState<number | null>(null);
+  // Any check-in, admin tests included → then offer the home screen.
+  const [addToPhone, setAddToPhone] = useState(false);
   const [promptRefresh, setPromptRefresh] = useState(0);
   const [nearbyPromptShown, setNearbyPromptShown] = useState(false);
   const userMovedMap = useRef(false);
@@ -182,6 +185,7 @@ export default function MapExplorer() {
     setPromptRefresh((n) => n + 1);
     setToast(checkinPostedToast(result));
     if (result.anonymous && !result.seed) setSaveProgressPoints(result.pointsAwarded);
+    setAddToPhone(true);
     loadPins();
   }
 
@@ -397,6 +401,12 @@ export default function MapExplorer() {
       <Toast message={toast} onDone={() => setToast(null)} />
       {saveProgressPoints != null && !toast && (
         <SaveProgressPrompt points={saveProgressPoints} onDone={() => setSaveProgressPoints(null)} />
+      )}
+      {addToPhone && (
+        <AddToPhonePrompt
+          waiting={!!toast || saveProgressPoints != null || sheet.name !== "closed"}
+          onDone={() => setAddToPhone(false)}
+        />
       )}
     </div>
   );

@@ -3,34 +3,27 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
+import {
+  captureInstallEvent,
+  installSnoozed,
+  openInstallDialog,
+  snoozeInstall,
+  useInstallEvent,
+  useInstallPromptHeld,
+} from "@/lib/installPrompt";
 import { NAV_SPACE } from "@/lib/navConstants";
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
 
 // Only on Tonight: Map, Plan and Add have their own bottom bars/sheets
 // that this would cover. Never the moment the page opens.
 const SHOW_ON = "/results";
 const SHOW_AFTER_MS = 8000;
-// UI nicety only (not auth/form state), so localStorage is fine here.
-const DISMISSED_KEY = "fyn:installDismissedAt";
-const SNOOZE_DAYS = 14;
-
-function snoozed(): boolean {
-  try {
-    const at = Number(localStorage.getItem(DISMISSED_KEY));
-    return Number.isFinite(at) && at > 0 && Date.now() - at < SNOOZE_DAYS * 86_400_000;
-  } catch {
-    return false;
-  }
-}
 
 /** "Add to home screen" nudge (browsers that fire beforeinstallprompt — Chrome/Android). */
 export default function InstallPrompt() {
   const pathname = usePathname();
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const installEvent = useInstallEvent();
+  // The after-check-in prompts are up (or about to be): one prompt at a time.
+  const held = useInstallPromptHeld();
   const [ready, setReady] = useState(false);
   const [hidden, setHidden] = useState(false);
 
@@ -38,12 +31,7 @@ export default function InstallPrompt() {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
-    function handleBeforeInstallPrompt(e: Event) {
-      e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-    }
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-    return () => window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    return captureInstallEvent();
   }, []);
 
   // Restart the delay each time they land on Tonight.
@@ -56,21 +44,16 @@ export default function InstallPrompt() {
 
   function dismiss() {
     setHidden(true);
-    try {
-      localStorage.setItem(DISMISSED_KEY, String(Date.now()));
-    } catch {}
+    snoozeInstall();
   }
 
   async function handleInstall() {
-    if (!deferredPrompt) return;
-    await deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    setDeferredPrompt(null);
+    const outcome = await openInstallDialog();
     if (outcome === "dismissed") dismiss();
     else setHidden(true);
   }
 
-  if (!deferredPrompt || !ready || hidden || pathname !== SHOW_ON || snoozed()) return null;
+  if (!installEvent || held || !ready || hidden || pathname !== SHOW_ON || installSnoozed()) return null;
 
   return (
     <div
