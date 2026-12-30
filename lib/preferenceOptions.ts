@@ -6,6 +6,7 @@ export const VIBE_OPTIONS = [
 export const MUSIC_OPTIONS = [
   "Hip-Hop / Rap", "R&B / Soul", "Afrobeats", "House / EDM",
   "Latin", "Jazz / Neo Soul", "Live Bands", "Gospel",
+  "Pop", "Rock", "Country", "Throwbacks",
 ];
 
 // MUSIC_OPTIONS values -> log_genre_preferences' p_genres keys. That RPC
@@ -20,6 +21,10 @@ export const MUSIC_OPTION_GENRE_KEYS: Record<string, string> = {
   "Jazz / Neo Soul": "jazz_neo_soul",
   "Live Bands": "live_bands",
   "Gospel": "gospel",
+  "Pop": "pop",
+  "Rock": "rock",
+  "Country": "country",
+  "Throwbacks": "throwbacks",
 };
 
 // Stored values match onboarding_vibe_map.ui_option in the DB exactly, so
