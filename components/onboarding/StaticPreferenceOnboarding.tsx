@@ -218,7 +218,7 @@ export default function StaticPreferenceOnboarding({ onComplete }: Props) {
           </div>
         </div>
 
-        <div>
+        <div className="pt-6">
           <PrimaryButton onClick={() => setScreen("price")}>Lock It In</PrimaryButton>
         </div>
       </main>
