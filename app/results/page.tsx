@@ -16,6 +16,7 @@ import PicksSearch from "@/components/PicksSearch";
 import AppHeader from "@/components/AppHeader";
 import LocationPill from "@/components/home/LocationPill";
 import HappeningSection from "@/components/home/HappeningSection";
+import NyePicks from "@/components/home/NyePicks";
 import FindMyNightBanner from "@/components/home/FindMyNightBanner";
 import HomeFeedSections from "@/components/home/HomeFeedSections";
 import Chip from "@/components/ui/Chip";
@@ -28,6 +29,7 @@ import CheckInSheet from "@/components/checkin/CheckInSheet";
 import Toast from "@/components/ui/Toast";
 import { CheckinPosted, checkinPostedToast } from "@/lib/checkinPrompt";
 import { eventOccurrenceKey, uniqueSoonestById } from "@/lib/feedDedupe";
+import { isNyePicksWindow, matchNyePicks, NyePickRow } from "@/lib/nyePicks";
 import HappeningSkeleton from "@/components/home/HappeningSkeleton";
 import AddToPhonePrompt from "@/components/checkin/AddToPhonePrompt";
 import SaveProgressPrompt from "@/components/checkin/SaveProgressPrompt";
@@ -307,6 +309,33 @@ function TonightContent() {
     };
   }, [homeWindow, weekendItems]);
 
+  // NYE picks load on their own: nothing waits for them, and a failure just
+  // leaves the block hidden.
+  const nyeWindow = isNyePicksWindow();
+  const [loadedNyePicks, setLoadedNyePicks] = useState<NyePickRow[]>([]);
+  useEffect(() => {
+    if (!nyeWindow) return;
+    let cancelled = false;
+    fetch("/api/events/lineup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ limit: 200 }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled) setLoadedNyePicks(matchNyePicks(data?.events ?? []));
+      })
+      .catch((err) => console.error("Failed to load NYE picks:", err));
+    return () => {
+      cancelled = true;
+    };
+  }, [nyeWindow]);
+  const showNyePicks = nyeWindow && homeWindow === "tonight" && loadedNyePicks.length > 0;
+  const nyeKeys = useMemo(
+    () => (showNyePicks ? loadedNyePicks.map((p) => eventOccurrenceKey(p.event)) : []),
+    [showNyePicks, loadedNyePicks]
+  );
+
   const rawWindowItems: HappeningItem[] | null =
     homeWindow === "weekend"
       ? weekendItems
@@ -327,14 +356,23 @@ function TonightContent() {
     return later.length >= MIN_SECTION_ITEMS ? later : null;
   }, [homeWindow, happening, windowItems]);
 
-  // What the top rail actually shows — The Lineup and Big Shows skip these
-  // event occurrences (one per screen). null while it loads, so they wait
-  // instead of showing a duplicate that then vanishes.
+  // The top rail without the NYE picks above it. If that leaves too few for a
+  // rail, the rail hides (not the empty state) and The Lineup picks them up.
+  const topRailItems = useMemo(
+    () => windowItems?.filter((i) => i.kind !== "event" || !nyeKeys.includes(eventOccurrenceKey(i))) ?? null,
+    [windowItems, nyeKeys]
+  );
+
+  // What the NYE block and the top rail actually show — The Lineup and Big
+  // Shows skip these event occurrences (one per screen). null while the rail
+  // loads, so they wait instead of showing a duplicate that then vanishes.
   const heroEventKeys = useMemo(() => {
     if (windowItems === null) return null;
-    const shown = windowItems.length >= MIN_SECTION_ITEMS ? windowItems : (laterTonight ?? []);
-    return shown.filter((i) => i.kind === "event").map((i) => eventOccurrenceKey(i));
-  }, [windowItems, laterTonight]);
+    const shown = windowItems.length >= MIN_SECTION_ITEMS ? (topRailItems ?? []) : (laterTonight ?? []);
+    // A rail under the minimum hides itself, so it claims nothing.
+    const claimed = shown.length >= MIN_SECTION_ITEMS ? shown : [];
+    return [...nyeKeys, ...claimed.filter((i) => i.kind === "event").map((i) => eventOccurrenceKey(i))];
+  }, [windowItems, topRailItems, laterTonight, nyeKeys]);
 
   // Distance only when the location is a real fix, never the fallback.
   const distanceCoords = useMemo(() => (isPrecise ? userCoords : null), [isPrecise, userCoords]);
@@ -418,6 +456,8 @@ function TonightContent() {
       />
 
       <div className="flex flex-col gap-6">
+        {showNyePicks && <NyePicks picks={loadedNyePicks} userId={userId} />}
+
         {/* Live right now is about this minute — not a weekend pick. */}
         {homeWindow !== "weekend" && liveItems.length >= MIN_SECTION_ITEMS && (
           <HappeningSection
@@ -434,7 +474,7 @@ function TonightContent() {
         ) : windowItems.length >= MIN_SECTION_ITEMS ? (
           <HappeningSection
             title={WINDOW_TITLES[homeWindow]}
-            items={windowItems}
+            items={topRailItems ?? windowItems}
             userId={userId}
             userCoords={distanceCoords}
             seeMoreHref={homeWindow === "tonight" ? "/rail/tonight" : undefined}
