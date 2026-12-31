@@ -8,6 +8,8 @@ import { VenuePin, crowdLevelPinColor, crowdLevelLabel, NO_DATA_PIN_COLOR } from
 import { Coords } from "@/lib/geo";
 import { MapFilter, estimateText, estimatedLevel, glowScore, liveLevel, pinLabelDetail, pinMatchesFilter } from "@/lib/mapPins";
 import { createLiveDensityOverlay, LiveDensityOverlayHandle } from "@/lib/liveDensityOverlay";
+import { AreaHeatOverlayHandle, createAreaHeatOverlay } from "@/lib/areaHeatOverlay";
+import { AreaHeat } from "@/lib/nyeAreaHeat";
 import { GlowSpot, clusterBubbleSize, clusterGlowSpots, clusterPoints, clusterRadius, crowdHeat, levelForHeat } from "@/lib/mapClusters";
 
 interface Props {
@@ -28,6 +30,10 @@ interface Props {
   /** User dragged/zoomed the map themselves. */
   onUserMove?: () => void;
   onLoadError: (message: string) => void;
+  /** Whole-area haze, under everything else (lib/nyeAreaHeat). */
+  areaHeat: AreaHeat[];
+  /** The haze couldn't be drawn; the map itself is fine. */
+  onAreaHeatError: () => void;
 }
 
 /**
@@ -57,11 +63,14 @@ export default function MapView({
   onIdle,
   onUserMove,
   onLoadError,
+  areaHeat,
+  onAreaHeatError,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const layerRef = useRef<PinLayerApi | null>(null);
   const glowRef = useRef<LiveDensityOverlayHandle | null>(null);
+  const areaHeatRef = useRef<AreaHeatOverlayHandle | null>(null);
   const callbacks = useRef({ onPinClick, onIdle, onUserMove });
   callbacks.current = { onPinClick, onIdle, onUserMove };
   const [mapReady, setMapReady] = useState(false);
@@ -91,6 +100,7 @@ export default function MapView({
           gestureHandling: "greedy",
         });
         mapRef.current = map;
+        areaHeatRef.current = createAreaHeatOverlay(map, onAreaHeatError);
         // Glow first: it paints in overlayLayer, under the pin layer. The pin
         // layer feeds it spots on every draw (it alone knows the clusters).
         glowRef.current = createLiveDensityOverlay(map);
@@ -118,6 +128,8 @@ export default function MapView({
       layerRef.current?.destroy();
       glowRef.current?.remove();
       glowRef.current = null;
+      areaHeatRef.current?.remove();
+      areaHeatRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -125,6 +137,10 @@ export default function MapView({
   useEffect(() => {
     if (mapReady) layerRef.current?.update(venues, filter, userLocation);
   }, [mapReady, venues, filter, userLocation]);
+
+  useEffect(() => {
+    if (mapReady) areaHeatRef.current?.setHeat(areaHeat);
+  }, [mapReady, areaHeat]);
 
   useEffect(() => {
     if (mapReady) layerRef.current?.setTopInset(labelTopInset);

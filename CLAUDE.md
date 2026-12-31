@@ -65,6 +65,7 @@ Keep the dark neon identity, make it content-first. **This section supersedes th
 - Neon pink `#FF4FD8`: brand accent (logo / hero word), not body UI
 - Crowd uses the 4 levels `venue_checkins.crowd_level` already stores: Packed `#FF3B57`, Busy `#FF9F1C`, Filling Up `#2EE66B`, Empty `#8A8A9A`; no recent report = no crowd dot ("No recent reports" on feed pills; on the map and venue "Right now", an invite: "Be the first to report tonight" + points + Check in). **Always paired with a text label**, never color alone. (Crowd dots are the one allowed non-CTA use of green.)
 - Estimated busyness (no live report; `lib/busyness.ts` `BusynessProvider`, heuristic now, BestTime later) **never uses a crowd color**: hollow dashed ghost pin, "Usually busy around now", own "Usually" group in lists. Crowd filter chips include estimates.
+- Area haze on the Live Map may show "expected busy" on a schedule (`lib/nyeAreaHeat.ts`): always labeled, never in a crowd color. Red haze only from live Packed reports.
 - Secondary text `#B9B9C7` or lighter on dark
 - Two typefaces max: display for headings, clean sans for UI. Neon script only for logo/hero word. No wide sci-fi display font.
 - No decorative stars/sparkles. Real flyer/photo imagery carries the color.

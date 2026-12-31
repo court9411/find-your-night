@@ -16,6 +16,7 @@ import {
   nearbyPins,
   pinMatchesFilter,
 } from "@/lib/mapPins";
+import { AreaHeat, areaHeatKey, getAreaHeat } from "@/lib/nyeAreaHeat";
 import MapView from "@/components/MapView";
 import NearbySheet, { SHEET_PEEK_PX } from "@/components/map/NearbySheet";
 import Chip from "@/components/ui/Chip";
@@ -45,6 +46,7 @@ type Sheet =
 type LocationStatus = "pending" | "granted" | "denied" | "ask";
 
 const PINS_REFRESH_MS = 60_000;
+const AREA_HEAT_CHECK_MS = 60_000;
 
 function nearCincinnati(c: Coords): boolean {
   return haversineMiles(c, NIGHTLIFE_CENTER) <= MAX_CENTER_ON_USER_MILES;
@@ -98,9 +100,12 @@ export default function MapExplorer() {
 
   const [pinsState, setPinsState] = useState<"loading" | "ok" | "error">("loading");
 
+  const pinsLoadedAt = useRef(0);
+
   function loadPins() {
     return takePins()
       .then((pins) => {
+        pinsLoadedAt.current = Date.now();
         setVenues(pins);
         setPinsState("ok");
       })
@@ -117,6 +122,28 @@ export default function MapExplorer() {
     const t = setInterval(loadPins, PINS_REFRESH_MS);
     return () => clearInterval(t);
   }, []);
+
+  // NYE area haze: worked out again whenever pins refresh, and every minute
+  // in case they don't. /map?heat=test previews it early.
+  const [areaHeat, setAreaHeat] = useState<AreaHeat[]>([]);
+  const [areaHeatFailed, setAreaHeatFailed] = useState(false);
+  useEffect(() => {
+    function check() {
+      try {
+        const now = new Date();
+        const preview = new URLSearchParams(window.location.search).get("heat") === "test";
+        const pinsAgeMinutes = pinsLoadedAt.current ? (now.getTime() - pinsLoadedAt.current) / 60_000 : 0;
+        setAreaHeat(getAreaHeat(venues, now, { preview, pinsAgeMinutes }));
+      } catch (err) {
+        console.error("Area haze check failed:", err);
+        setAreaHeat([]);
+      }
+    }
+    check();
+    const t = setInterval(check, AREA_HEAT_CHECK_MS);
+    return () => clearInterval(t);
+  }, [venues]);
+  const heatKey = areaHeatFailed || mapError ? null : areaHeatKey(areaHeat);
 
   function requestLocation() {
     setLocationStatus("pending");
@@ -223,6 +250,8 @@ export default function MapExplorer() {
             userMovedMap.current = true;
           }}
           onLoadError={setMapError}
+          areaHeat={areaHeat}
+          onAreaHeatError={() => setAreaHeatFailed(true)}
         />
       </div>
 
@@ -255,6 +284,14 @@ export default function MapExplorer() {
             </Chip>
           ))}
         </div>
+
+        {/* In the overlay's flow, so it can't sit on the chips or the cards,
+            and pin labels stay clear of it. Taps pass through to the map. */}
+        {heatKey && (
+          <p className="mx-gutter mt-2.5 w-fit rounded-full border border-line bg-surface/95 px-2.5 py-1 text-[12px] font-medium leading-4 text-foreground">
+            {heatKey}
+          </p>
+        )}
 
         {showLocationPrompt && (
           <div className="mx-gutter mt-3 flex items-start gap-3 rounded-card bg-surface/95 border border-line p-3 pointer-events-auto backdrop-blur-md">
