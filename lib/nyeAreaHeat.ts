@@ -48,6 +48,13 @@ export const NYE_HEAT_ZONES: HeatZone[] = [
     radiusM: 450,
     windows: [["2026-12-31T21:00:00-05:00", "2027-01-01T02:30:00-05:00"]],
   },
+  {
+    id: "findlay-market",
+    name: "Findlay Market",
+    center: { lat: 39.1168, lng: -84.5195 },
+    radiusM: 220,
+    windows: [["2026-12-31T20:00:00-05:00", "2027-01-01T01:00:00-05:00"]],
+  },
 ];
 
 /** The whole feature is off from here on, live reports included. */

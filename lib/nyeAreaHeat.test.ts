@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { VenuePin } from "./checkin";
 import { areaHeatKey, getAreaHeat, NYE_HEAT_ZONES } from "./nyeAreaHeat";
 
-const [BANKS, ELM, OTR] = NYE_HEAT_ZONES;
+const [BANKS, ELM, OTR, FINDLAY] = NYE_HEAT_ZONES;
 const at = (iso: string) => new Date(`${iso}-05:00`);
 const QUIET = at("2026-12-31T12:00:00"); // outside every window
 
@@ -31,6 +31,7 @@ describe("expected windows (ET)", () => {
     [BANKS, "2026-12-31T23:00:00", "2027-01-01T02:00:00"],
     [ELM, "2026-12-31T18:00:00", "2027-01-01T00:30:00"],
     [OTR, "2026-12-31T21:00:00", "2027-01-01T02:30:00"],
+    [FINDLAY, "2026-12-31T20:00:00", "2027-01-01T01:00:00"],
   ])("$name is on from %s until %s", (zone, start, end) => {
     const on = (d: Date) => zone.id in states([], d);
     expect(on(new Date(at(start).getTime() - 1000))).toBe(false);
@@ -40,14 +41,14 @@ describe("expected windows (ET)", () => {
   });
 
   it("stays on across midnight", () => {
-    const all = { banks: "expected", "elm-street-plaza": "expected", otr: "expected" };
+    const all = { banks: "expected", "elm-street-plaza": "expected", otr: "expected", "findlay-market": "expected" };
     expect(states([], at("2026-12-31T23:59:59"))).toEqual(all);
     expect(states([], at("2027-01-01T00:00:00"))).toEqual(all);
   });
 
   it("shows nothing before 4 PM, except in the preview", () => {
     expect(states([], at("2026-12-31T15:59:59"))).toEqual({});
-    expect(states([], QUIET, { preview: true })).toEqual({ banks: "expected", "elm-street-plaza": "expected", otr: "expected" });
+    expect(states([], QUIET, { preview: true })).toEqual({ banks: "expected", "elm-street-plaza": "expected", otr: "expected", "findlay-market": "expected" });
   });
 
   it("is all off from 2:30 AM Jan 1, packed reports and preview included", () => {
@@ -70,7 +71,12 @@ describe("packed", () => {
       banks: "expected",
       "elm-street-plaza": "expected",
       otr: "packed",
+      "findlay-market": "expected",
     });
+  });
+
+  it("turns Findlay Market red without touching OTR next door", () => {
+    expect(states([pin("a", FINDLAY.center), pin("b", FINDLAY.center)], QUIET)).toEqual({ "findlay-market": "packed" });
   });
 
   it("ignores reports over 90 min old", () => {
