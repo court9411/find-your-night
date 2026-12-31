@@ -97,6 +97,22 @@ export function getAreaHeat(
   return heat;
 }
 
+/** Far enough south that The Banks clears the Nearby sheet. */
+const EARLY_START_CENTER: Coords = { lat: 39.1018, lng: -84.513 };
+const EARLY_START = { from: "2026-12-31T16:00:00-05:00", until: "2026-12-31T21:00:00-05:00" };
+
+/**
+ * Where the map opens before OTR lights up at 9 PM, for people with no saved
+ * location. The usual center hides The Banks behind the Nearby sheet, leaving
+ * the key with no haze. null = use the usual center.
+ */
+export function nyeStartCenter(now: Date, preview = false): Coords | null {
+  const t = now.getTime();
+  const early = t >= Date.parse(EARLY_START.from) && t < Date.parse(EARLY_START.until);
+  const previewing = preview && t < Date.parse(NYE_HEAT_END);
+  return early || previewing ? EARLY_START_CENTER : null;
+}
+
 /** The map key, or null when no zone shows. */
 export function areaHeatKey(heat: AreaHeat[]): string | null {
   if (heat.length === 0) return null;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { VenuePin } from "./checkin";
-import { areaHeatKey, getAreaHeat, NYE_HEAT_ZONES } from "./nyeAreaHeat";
+import { areaHeatKey, getAreaHeat, NYE_HEAT_ZONES, nyeStartCenter } from "./nyeAreaHeat";
 
 const [BANKS, ELM, OTR, FINDLAY] = NYE_HEAT_ZONES;
 const at = (iso: string) => new Date(`${iso}-05:00`);
@@ -92,6 +92,23 @@ describe("packed", () => {
     expect(states([pin("a"), pin("b", { crowdLevel: null, minutesAgo: null, estimate })], QUIET)).toEqual({});
     // ~0.0045° of latitude is 500 m; OTR's radius is 450 m.
     expect(states([pin("a"), pin("b", { lat: OTR.center.lat + 0.0045 })], QUIET)).toEqual({});
+  });
+});
+
+describe("nyeStartCenter", () => {
+  const SOUTH = { lat: 39.1018, lng: -84.513 };
+
+  it("is on from 4 PM until 9 PM on Dec 31", () => {
+    expect(nyeStartCenter(at("2026-12-31T15:59:59"))).toBeNull();
+    expect(nyeStartCenter(at("2026-12-31T16:00:00"))).toEqual(SOUTH);
+    expect(nyeStartCenter(at("2026-12-31T20:59:59"))).toEqual(SOUTH);
+    expect(nyeStartCenter(at("2026-12-31T21:00:00"))).toBeNull();
+  });
+
+  it("is on in the preview until 2:30 AM Jan 1", () => {
+    expect(nyeStartCenter(QUIET, true)).toEqual(SOUTH);
+    expect(nyeStartCenter(at("2027-01-01T02:29:59"), true)).toEqual(SOUTH);
+    expect(nyeStartCenter(at("2027-01-01T02:30:00"), true)).toBeNull();
   });
 });
 

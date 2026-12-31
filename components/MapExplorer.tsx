@@ -16,7 +16,7 @@ import {
   nearbyPins,
   pinMatchesFilter,
 } from "@/lib/mapPins";
-import { AreaHeat, areaHeatKey, getAreaHeat } from "@/lib/nyeAreaHeat";
+import { AreaHeat, areaHeatKey, getAreaHeat, nyeStartCenter } from "@/lib/nyeAreaHeat";
 import MapView from "@/components/MapView";
 import NearbySheet, { SHEET_PEEK_PX } from "@/components/map/NearbySheet";
 import Chip from "@/components/ui/Chip";
@@ -52,10 +52,17 @@ function nearCincinnati(c: Coords): boolean {
   return haversineMiles(c, NIGHTLIFE_CENTER) <= MAX_CENTER_ON_USER_MILES;
 }
 
-/** Start on a known nearby fix if there is one, else the OTR/Downtown cluster. */
+/** Start on a known nearby fix if there is one, else the OTR/Downtown cluster
+ *  (further south early on NYE, so The Banks haze is in view). */
 function initialCenter(): Coords {
   const cached = readCachedCoords();
   if (cached.precise && nearCincinnati(cached)) return { lat: cached.lat, lng: cached.lng };
+  if (!cached.precise) {
+    try {
+      const preview = new URLSearchParams(window.location.search).get("heat") === "test";
+      return nyeStartCenter(new Date(), preview) ?? NIGHTLIFE_CENTER;
+    } catch {}
+  }
   return NIGHTLIFE_CENTER;
 }
 
