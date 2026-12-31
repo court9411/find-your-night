@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Search, X } from "lucide-react";
+import { MapPin, Search, X } from "lucide-react";
 import { Coords } from "@/lib/geo";
 import { readCachedCoords, GEO_COORDS_KEY, GEO_DENIED_KEY } from "@/lib/geoStorage";
 import { useLocation, getLocationPermission } from "@/lib/useLocation";
@@ -103,11 +103,12 @@ function TonightContent() {
   const [userCoords, setUserCoords] = useState<Coords>(initialCoords);
   const [isPrecise, setIsPrecise] = useState<boolean>(initialIsPrecise);
   // True once we have a coordinate worth querying with: either an explicit
-  // URL-provided fix, an already-cached precise fix, or the geolocation
-  // request below has resolved/denied/failed. Gates the happening fetch and
-  // mounting the feed sections, so nothing ever queries against the
-  // downtown fallback and then silently re-queries once real coords land —
-  // that's the "flash wrong distance then jump" bug. The top section's
+  // URL-provided fix, an already-cached precise fix, the geolocation request
+  // below has resolved/denied/failed, or location hasn't been answered yet
+  // (then the fallback is used on purpose until "Near me" is tapped). Gates
+  // the happening fetch and mounting the feed sections, so nothing queries
+  // the downtown fallback while a real fix is on its way — that's the
+  // "flash wrong distance then jump" bug. The top section's
   // skeleton doubles as the "resolving location" state.
   const [locationReady, setLocationReady] = useState<boolean>(hasParamCoords || !!cachedCoords?.precise);
 
@@ -117,8 +118,11 @@ function TonightContent() {
   const [promptCoords, setPromptCoords] = useState<Coords | null>(null);
 
   // First fix: if they've already allowed location, just get it. Otherwise
-  // explain why first (LocationPrimer), then trigger the system prompt.
+  // the feed loads without it, and "Near me" explains why (LocationPrimer)
+  // before triggering the system prompt. Never opened by itself.
   const [showPrimer, setShowPrimer] = useState(false);
+  // Location hasn't been answered yet → offer "Near me".
+  const [canAskLocation, setCanAskLocation] = useState(false);
   const mounted = useRef(true);
   useEffect(() => {
     // Set on every mount, not only at init: React dev mode (StrictMode)
@@ -161,20 +165,26 @@ function TonightContent() {
   }
 
   useEffect(() => {
-    if (locationReady) return;
-    if (typeof window !== "undefined" && sessionStorage.getItem(GEO_DENIED_KEY) === "1") {
-      // Already said no this session — proceed on the fallback intentionally,
-      // not silently: isPrecise stays false so distance is hidden downstream.
-      setLocationReady(true);
-      return;
-    }
+    if (initialIsPrecise) return;
+    // Already said no this session — proceed on the fallback intentionally,
+    // not silently: isPrecise stays false so distance is hidden downstream.
+    const saidNo = sessionStorage.getItem(GEO_DENIED_KEY) === "1";
+    if (saidNo) setLocationReady(true);
     getLocationPermission().then((state) => {
       if (!mounted.current) return;
+      // "Not now" also sets the session flag, so trust the browser's
+      // "prompt" over it; the flag only decides when the browser can't say.
+      if (state === "prompt" || (state === "unknown" && !saidNo)) {
+        setCanAskLocation(true);
+        setLocationReady(true);
+        return;
+      }
+      if (locationReady || saidNo) return;
       if (state === "granted") getFirstFix();
-      else if (state === "denied") {
+      else {
         markDenied();
         setLocationReady(true);
-      } else setShowPrimer(true);
+      }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -433,19 +443,28 @@ function TonightContent() {
 
       {/* Time chips — Now filters tonight's items client-side; Weekend
           loads its own set (see app/api/home/happening). */}
-      <div className="flex gap-2 px-gutter pt-4 pb-5" role="group" aria-label="When">
-        {HOME_WINDOWS.map((w) => (
-          <Chip
-            key={w.value}
-            active={homeWindow === w.value}
-            onClick={() => {
-              if (w.value !== homeWindow) track("time_window_changed", { from: homeWindow, to: w.value });
-              setHomeWindow(w.value);
-            }}
-          >
-            {w.label}
+      <div className="flex gap-2 px-gutter pt-4 pb-5 overflow-x-auto" style={{ scrollbarWidth: "none" }}>
+        <div className="flex shrink-0 gap-2" role="group" aria-label="When">
+          {HOME_WINDOWS.map((w) => (
+            <Chip
+              key={w.value}
+              active={homeWindow === w.value}
+              onClick={() => {
+                if (w.value !== homeWindow) track("time_window_changed", { from: homeWindow, to: w.value });
+                setHomeWindow(w.value);
+              }}
+            >
+              {w.label}
+            </Chip>
+          ))}
+        </div>
+        {canAskLocation && (
+          <Chip className="shrink-0" aria-pressed={undefined} aria-haspopup="dialog" onClick={() => setShowPrimer(true)}>
+            {/* No room for the icon on 360px phones. */}
+            <MapPin size={14} className="max-[379px]:hidden" aria-hidden />
+            Near me
           </Chip>
-        ))}
+        )}
       </div>
 
       <NearbyCheckInCard
@@ -599,12 +618,12 @@ function TonightContent() {
           where="tonight"
           onAllow={() => {
             setShowPrimer(false);
+            setCanAskLocation(false);
             getFirstFix();
           }}
           onNotNow={() => {
             setShowPrimer(false);
             markDenied();
-            setLocationReady(true);
           }}
         />
       )}
