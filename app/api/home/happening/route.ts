@@ -131,7 +131,8 @@ function eventItem(e: EventRow, venue: VenueRow | undefined, imageOverride?: str
   };
 }
 
-async function loadTonight(body: RequestBody, now: Date): Promise<HappeningItem[]> {
+/** null = couldn't load. [] = loaded, and nothing is on. */
+async function loadTonight(body: RequestBody, now: Date): Promise<HappeningItem[] | null> {
   const { data, error } = await supabaseAdmin.rpc("get_tonight_rail", {
     p_user_id: body.userId,
     p_anon_id: body.anonId,
@@ -142,7 +143,7 @@ async function loadTonight(body: RequestBody, now: Date): Promise<HappeningItem[
   });
   if (error) {
     console.error("happening: get_tonight_rail error:", error);
-    return [];
+    return null;
   }
   const rows = (data ?? []) as TonightRailRow[];
 
@@ -150,13 +151,19 @@ async function loadTonight(body: RequestBody, now: Date): Promise<HappeningItem[
   const { data: eventData, error: eventError } = eventIds.length
     ? await supabaseAdmin.from("pending_events").select(EVENT_COLUMNS).in("id", eventIds)
     : { data: [], error: null };
-  if (eventError) console.error("happening: events fetch error:", eventError);
+  if (eventError) {
+    console.error("happening: events fetch error:", eventError);
+    return null;
+  }
   const events = new Map(((eventData ?? []) as unknown as EventRow[]).map(canonicalVenueRow).map((e) => [e.id, e]));
 
   const venues = await fetchVenues([
     ...rows.filter((r) => r.item_type === "venue").map((r) => r.id),
     ...Array.from(events.values()).map((e) => e.venue_id ?? ""),
   ]);
+
+  // fetchVenues logs its own error and returns nothing.
+  if (venues.size === 0 && rows.some((r) => r.item_type === "venue")) return null;
 
   const today = getTonightDateString(now);
   const items: HappeningItem[] = [];
@@ -305,6 +312,12 @@ export async function POST(request: Request) {
     body.window === "weekend" ? loadWeekend(now) : loadTonight(body, now),
     loadLive(now),
   ]);
+
+  // Tonight couldn't load: say so, so the page can retry instead of showing
+  // "No events posted". Live reports load separately and still go out.
+  if (items === null) {
+    return NextResponse.json({ error: "Couldn't load tonight's events", live }, { status: 503 });
+  }
 
   const response: HappeningResponse = { items, live };
   return NextResponse.json(response);

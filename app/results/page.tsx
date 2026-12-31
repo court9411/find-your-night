@@ -21,6 +21,7 @@ import FindMyNightBanner from "@/components/home/FindMyNightBanner";
 import HomeFeedSections from "@/components/home/HomeFeedSections";
 import Chip from "@/components/ui/Chip";
 import { HappeningResponse, HappeningItem, HomeWindow, isHappeningNow, MIN_SECTION_ITEMS } from "@/lib/happening";
+import { fetchHappening, fetchHappeningWithRetry, HappeningError } from "@/lib/fetchHappening";
 import DidYouGoCard from "@/components/DidYouGoCard";
 import VisitSurveyModal from "@/components/VisitSurveyModal";
 import { PendingVisit } from "@/lib/visitSurvey";
@@ -63,16 +64,6 @@ const HEADER_DATE_FMT = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
   timeZone: "America/New_York",
 });
-
-async function fetchHappening(body: Record<string, unknown>): Promise<HappeningResponse> {
-  const res = await fetch("/api/home/happening", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) return { items: [], live: [] };
-  return res.json();
-}
 
 function TonightContent() {
   const params = useSearchParams();
@@ -242,6 +233,8 @@ function TonightContent() {
   const [homeWindow, setHomeWindow] = useState<HomeWindow>("tonight");
   const [happening, setHappening] = useState<HappeningResponse | null>(null);
   const [happeningFailed, setHappeningFailed] = useState(false);
+  // First try failed, one retry on its way: The Lineup stops waiting for it.
+  const [happeningRetrying, setHappeningRetrying] = useState(false);
   const [weekendItems, setWeekendItems] = useState<HappeningItem[] | null>(null);
 
   async function fetchPendingVisit() {
@@ -283,7 +276,12 @@ function TonightContent() {
     let cancelled = false;
     // A post-check-in refresh keeps the current sections on screen.
     if (happeningRefresh === 0) setHappening(null);
-    fetchHappening({ window: "tonight", userId, anonId: getAnonId(), lat: userCoords.lat, lng: userCoords.lng })
+    setHappeningRetrying(false);
+    fetchHappeningWithRetry(
+      { window: "tonight", userId, anonId: getAnonId(), lat: userCoords.lat, lng: userCoords.lng },
+      () => !cancelled,
+      () => setHappeningRetrying(true)
+    )
       .then((data) => {
         if (cancelled) return;
         setHappening(data);
@@ -291,11 +289,12 @@ function TonightContent() {
         track("results_viewed", { venue_count: data.items.length, precise_location: isPrecise });
       })
       .catch((err) => {
+        if (cancelled) return;
         console.error("Failed to load happening section:", err);
-        if (!cancelled) {
-          setHappening({ items: [], live: [] });
-          setHappeningFailed(true);
-        }
+        const live = err instanceof HappeningError ? err.live : null;
+        // A failed refresh keeps what's already on screen.
+        setHappening((prev) => ({ items: prev?.items ?? [], live: live ?? prev?.live ?? [] }));
+        setHappeningFailed(true);
       });
     return () => {
       cancelled = true;
@@ -377,12 +376,12 @@ function TonightContent() {
   // Shows skip these event occurrences (one per screen). null while the rail
   // loads, so they wait instead of showing a duplicate that then vanishes.
   const heroEventKeys = useMemo(() => {
-    if (windowItems === null) return null;
+    if (windowItems === null) return happeningRetrying && homeWindow !== "weekend" ? nyeKeys : null;
     const shown = windowItems.length >= MIN_SECTION_ITEMS ? (topRailItems ?? []) : (laterTonight ?? []);
     // A rail under the minimum hides itself, so it claims nothing.
     const claimed = shown.length >= MIN_SECTION_ITEMS ? shown : [];
     return [...nyeKeys, ...claimed.filter((i) => i.kind === "event").map((i) => eventOccurrenceKey(i))];
-  }, [windowItems, topRailItems, laterTonight, nyeKeys]);
+  }, [windowItems, topRailItems, laterTonight, nyeKeys, happeningRetrying, homeWindow]);
 
   // Distance only when the location is a real fix, never the fallback.
   const distanceCoords = useMemo(() => (isPrecise ? userCoords : null), [isPrecise, userCoords]);
@@ -503,7 +502,7 @@ function TonightContent() {
             <p className="px-gutter text-[15px] font-semibold text-foreground">Nothing live yet — here&apos;s what starts later.</p>
             <HappeningSection title="Later tonight" items={laterTonight} userId={userId} userCoords={distanceCoords} seeMoreHref="/rail/tonight" />
           </div>
-        ) : (
+        ) : homeWindow === "tonight" && (happeningFailed || windowItems.length > 0) ? null : ( // The Lineup has them.
           <div className="mx-gutter rounded-card border border-dashed border-line p-4">
             {happeningFailed && homeWindow !== "weekend" ? (
               <>
