@@ -98,11 +98,11 @@ describe("packed", () => {
 describe("nyeStartCenter", () => {
   const SOUTH = { lat: 39.1018, lng: -84.513 };
 
-  it("is on from 4 PM until 9 PM on Dec 31", () => {
+  it("is on from 4 PM until 8:15 PM on Dec 31", () => {
     expect(nyeStartCenter(at("2026-12-31T15:59:59"))).toBeNull();
     expect(nyeStartCenter(at("2026-12-31T16:00:00"))).toEqual(SOUTH);
-    expect(nyeStartCenter(at("2026-12-31T20:59:59"))).toEqual(SOUTH);
-    expect(nyeStartCenter(at("2026-12-31T21:00:00"))).toBeNull();
+    expect(nyeStartCenter(at("2026-12-31T20:14:59"))).toEqual(SOUTH);
+    expect(nyeStartCenter(at("2026-12-31T20:15:00"))).toBeNull();
   });
 
   it("is on in the preview until 2:30 AM Jan 1", () => {
